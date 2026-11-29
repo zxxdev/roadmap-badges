@@ -45424,9 +45424,10 @@ function itemRow(item, options) {
 const FOLD_AFTER = 5;
 /**
  * The item's tests. Failures and tests not found always show, first; when
- * there are many tests, the rest are folded under a summary such as
- * "31 tests: 2 failed, 29 passed", so an item with dozens of passing tests
- * does not take a whole screen.
+ * there are many tests, the rest are folded under a summary of what the fold
+ * holds, such as "27 tests: 27 passed", or "29 more: 28 passed, 1 skipped"
+ * below the failures, so an item with dozens of passing tests does not take a
+ * whole screen.
  */
 function testsCell(item, options) {
     if (item.evidence === "manual") {
@@ -45445,14 +45446,11 @@ function testsCell(item, options) {
     }
     if (count <= FOLD_AFTER || rest.length === 0)
         return list([...shown, ...rest]);
-    const parts = [
-        failing.length > 0 ? `<span class="bad">${String(failing.length)} failed</span>` : "",
-        item.missing.length > 0 ? `${String(item.missing.length)} not found` : "",
-        countOf(others, "passed", "passed"),
-        countOf(others, "skipped", "skipped"),
-    ].filter((part) => part !== "");
+    // The summary counts only what the fold holds; the failures are above it.
+    const parts = [countOf(others, "passed", "passed"), countOf(others, "skipped", "skipped")];
+    const what = shown.length > 0 ? `${String(rest.length)} more` : plural(rest.length, "test");
     return ((shown.length > 0 ? list(shown) : "") +
-        `<details><summary>${plural(count, "test")}: ${parts.join(", ")}</summary>` +
+        `<details><summary>${what}: ${parts.filter((part) => part !== "").join(", ")}</summary>` +
         `${list(rest)}</details>`);
 }
 function list(lines) {
@@ -45541,7 +45539,6 @@ thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2
 details{margin-top:6px}
 summary{cursor:pointer;font-size:14px;padding:4px 0;color:var(--muted)}
 details .tests{margin-top:6px}
-.bad{color:var(--failed);font-weight:600}
 .tests li:last-child{margin-bottom:0}
 .name{font-size:14px}
 .file{display:block;font-size:12px;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
