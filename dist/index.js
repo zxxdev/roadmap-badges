@@ -45111,15 +45111,15 @@ const MAX_COLUMNS = 20;
 /** Longest area title, in characters. */
 const MAX_TITLE = 32;
 const PAD = 16;
-const CELL = 12;
+const CELL = 14;
 const GAP = 4;
 const STEP = CELL + GAP;
 /** Space between the title column, the cells and the counts. */
 const COLUMN_GAP = 12;
-const ROW_GAP = 10;
-const TITLE_SIZE = 14;
-const TEXT_SIZE = 12;
-const LEGEND_SIZE = 11;
+const ROW_GAP = 8;
+const TITLE_SIZE = 15;
+const TEXT_SIZE = 13;
+const LEGEND_SIZE = 12;
 /** Semibold text is wider than the regular widths in the table: measure it with room to spare. */
 const SEMIBOLD = 1.08;
 const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
@@ -45131,12 +45131,17 @@ const LEGEND = [
     { group: "dropped", label: "Dropped" },
 ];
 /**
- * Light colours first, dark under the media query. Text colours are GitHub's
- * own; the cell colours have at least 3:1 contrast with the page in both
- * themes (WCAG's minimum for graphics), which tests/map.test.ts checks.
+ * Light colours first, dark under the media query. The map draws its own
+ * background, a card like the badges, because an image in a README follows the
+ * system's theme, not GitHub's: text on a transparent map could end up dark on
+ * dark. Text colours are GitHub's own; the cell colours have at least 3:1
+ * contrast with the background in both themes (WCAG's minimum for graphics),
+ * which tests/report.test.ts checks.
  */
 const MAP_COLORS = {
     light: {
+        page: "#ffffff",
+        border: "#d1d9e0",
         text: "#1f2328",
         muted: "#59636e",
         done: "#1a7f37",
@@ -45146,6 +45151,8 @@ const MAP_COLORS = {
         mark: "#ffffff",
     },
     dark: {
+        page: "#0d1117",
+        border: "#3d444d",
         text: "#f0f6fc",
         muted: "#9198a1",
         done: "#2ea043",
@@ -45156,11 +45163,12 @@ const MAP_COLORS = {
     },
 };
 function rules(colors) {
-    return (`.t{fill:${colors.text}}.m{fill:${colors.muted}}` +
+    return (`.bg{fill:${colors.page};stroke:${colors.border}}` +
+        `.t{fill:${colors.text}}.m{fill:${colors.muted}}` +
         `.done{fill:${colors.done}}.failed{fill:${colors.failed}}` +
         `.pending{fill:none;stroke:${colors.pending};stroke-width:1.5}` +
-        `.dropped{fill:none;stroke:${colors.dropped};stroke-width:1;stroke-dasharray:2 2}` +
-        `.x{stroke:${colors.mark};stroke-width:1.5;stroke-linecap:round}`);
+        `.dropped,.strike{fill:none;stroke:${colors.dropped};stroke-width:1.5;stroke-linecap:round}` +
+        `.x{stroke:${colors.mark};stroke-width:2;stroke-linecap:round}`);
 }
 function renderMap(catalog, result) {
     const project = cleanText(catalog.project, 60);
@@ -45197,7 +45205,8 @@ function renderMap(catalog, result) {
     const legend = [];
     let x = PAD;
     for (const { group, label } of LEGEND) {
-        legend.push(shape(group, x, y), text(label, x + CELL + 6, y + 10, "m", LEGEND_SIZE));
+        const baseline = y + CELL / 2 + LEGEND_SIZE * 0.35;
+        legend.push(shape(group, x, y), text(label, x + CELL + 6, baseline, "m", LEGEND_SIZE));
         x += CELL + 6 + Math.ceil(textWidth(label, LEGEND_SIZE)) + 16;
     }
     const legendWidth = x - 16 + PAD;
@@ -45213,6 +45222,7 @@ function renderMap(catalog, result) {
         `    ${rules(MAP_COLORS.light)}`,
         `    @media (prefers-color-scheme:dark){${rules(MAP_COLORS.dark)}}`,
         "  </style>",
+        `  <rect class="bg" x="0.5" y="0.5" width="${String(width - 1)}" height="${String(height - 1)}" rx="6"/>`,
         `  <g font-family="${FONT_FAMILY}">`,
         `    <text x="${String(PAD)}" y="${String(PAD + TITLE_SIZE - 2)}" font-size="${String(TITLE_SIZE)}">` +
             `<tspan class="t" font-weight="600">${escapeXml(project)}</tspan>` +
@@ -45270,8 +45280,10 @@ function shape(group, x, y) {
         }
         case "pending":
             return box(0.75, "pending");
+        // Outlined and struck through, like the "Dropped" label in the report.
         case "dropped":
-            return box(0.5, "dropped");
+            return (box(0.75, "dropped") +
+                `<path class="strike" d="M${num(x + 3.5)} ${num(y + CELL / 2)}H${num(x + CELL - 3.5)}"/>`);
     }
 }
 function text(content, x, y, cls, size, anchor) {
@@ -45398,7 +45410,9 @@ function areaSection(area, options) {
 }
 function itemRow(item, options) {
     const group = mapGroup(item.status);
-    const reason = item.status === "dropped" ? (item.dropped ?? "") : why(item);
+    // Only what the tests column does not already say: why it was dropped, or
+    // that it is marked as not done by hand.
+    const reason = item.status === "dropped" ? (item.dropped ?? "") : item.status === "not-done" ? why(item) : "";
     return (`<tr id="item-${item.id}">` +
         `<td><code>${item.id}</code><span class="title">${h(item.title)}</span></td>` +
         `<td><span class="pill ${group}">${STATUS_LABELS[item.status]}</span>` +
@@ -45406,17 +45420,47 @@ function itemRow(item, options) {
         "</td>" +
         `<td>${testsCell(item, options)}</td></tr>`);
 }
+/** With more tests than this, the ones that pass or are skipped are folded away. */
+const FOLD_AFTER = 5;
+/**
+ * The item's tests. Failures and tests not found always show, first; when
+ * there are many tests, the rest are folded under a summary such as
+ * "31 tests: 2 failed, 29 passed", so an item with dozens of passing tests
+ * does not take a whole screen.
+ */
 function testsCell(item, options) {
-    if (item.evidence === "manual")
+    if (item.evidence === "manual") {
         return '<span class="none">Decided by hand in the catalog.</span>';
-    const lines = [
-        ...item.tests.map((test) => testLine(test, options)),
+    }
+    const failing = item.tests.filter((test) => test.status === "failed" || test.status === "error");
+    const others = item.tests.filter((test) => test.status === "passed" || test.status === "skipped");
+    const shown = [
+        ...failing.map((test) => testLine(test, options)),
         ...item.missing.map((selector) => `<li><span class="test missing">Not found</span> <span class="name">${h(selector.name)}</span></li>`),
     ];
-    if (lines.length === 0) {
+    const rest = others.map((test) => testLine(test, options));
+    const count = shown.length + rest.length;
+    if (count === 0) {
         return `<span class="none">No test is tagged <code>@${item.id}</code>.</span>`;
     }
+    if (count <= FOLD_AFTER || rest.length === 0)
+        return list([...shown, ...rest]);
+    const parts = [
+        failing.length > 0 ? `<span class="bad">${String(failing.length)} failed</span>` : "",
+        item.missing.length > 0 ? `${String(item.missing.length)} not found` : "",
+        countOf(others, "passed", "passed"),
+        countOf(others, "skipped", "skipped"),
+    ].filter((part) => part !== "");
+    return ((shown.length > 0 ? list(shown) : "") +
+        `<details><summary>${plural(count, "test")}: ${parts.join(", ")}</summary>` +
+        `${list(rest)}</details>`);
+}
+function list(lines) {
     return `<ul class="tests">${lines.join("")}</ul>`;
+}
+function countOf(tests, status, word) {
+    const n = tests.filter((test) => test.status === status).length;
+    return n > 0 ? `${String(n)} ${word}` : "";
 }
 function testLine(test, options) {
     const notes = [];
@@ -45472,15 +45516,15 @@ h2{font-size:20px;margin:40px 0 12px;padding-bottom:8px;border-bottom:1px solid 
 .meta,.count,.why,.note,.file,.none,.empty,footer{color:var(--muted)}
 .meta{margin:0;font-size:14px}
 .count{font-size:14px;font-weight:400;margin-left:8px}
-.map{margin:24px 0 0;padding:16px;border:1px solid var(--line);border-radius:6px;overflow-x:auto}
-.map img{display:block;max-width:none}
+.map{margin:24px 0 0;width:fit-content;max-width:100%}
+.map img{display:block;max-width:100%;height:auto}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
 thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2px}
 .num{text-align:right;font-variant-numeric:tabular-nums}
-.areas td.progress{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
-.bar{display:inline-block;width:120px;height:8px;border-radius:4px;background:var(--pending-bg);overflow:hidden}
+.areas td.progress{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{display:inline-block;vertical-align:middle;margin-right:8px;width:120px;height:8px;border-radius:4px;background:var(--pending-bg);overflow:hidden}
 .bar span{display:block;height:100%;background:var(--bar)}
 .items td:first-child{width:34%}
 .items td:nth-child(2){width:24%}
@@ -45492,14 +45536,25 @@ thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2
 .pill.pending,.pill.dropped,.test.skipped,.test.missing{color:var(--pending);background:var(--pending-bg)}
 .pill.dropped{text-decoration:line-through}
 .tests,.orphans{margin:0;padding:0;list-style:none}
-.tests li{margin:0 0 6px;overflow-wrap:anywhere}
+.tests li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;margin:0 0 6px;overflow-wrap:anywhere}
+.tests .name,.tests .file,.tests .note{grid-column:2}
+details{margin-top:6px}
+summary{cursor:pointer;font-size:14px;padding:4px 0;color:var(--muted)}
+details .tests{margin-top:6px}
+.bad{color:var(--failed);font-weight:600}
 .tests li:last-child{margin-bottom:0}
 .name{font-size:14px}
 .file{display:block;font-size:12px;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
 a.file{color:var(--link)}
 .orphans li{margin:0 0 6px}
 footer{max-width:1000px;margin:0 auto;padding:24px 16px 48px;font-size:13px;border-top:1px solid var(--line)}
-@media (max-width:640px){.items td:first-child,.items td:nth-child(2){width:auto}.bar{width:64px}}
+@media (max-width:640px){.bar{width:64px}
+.items thead{display:none}
+.items,.items tbody{display:block}
+.items tr{display:grid;grid-template-columns:1fr auto;column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.items td{display:block;border:0;padding:0;width:auto}
+.items td:first-child,.items td:nth-child(2){width:auto}
+.items td:nth-child(3){grid-column:1/-1;margin-top:8px}}
 `
     .trim()
     .replace(/\n/g, "");

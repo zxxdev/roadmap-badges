@@ -147,11 +147,7 @@ function itemRow(item: ItemResult, options: ReportOptions): string {
   // Only what the tests column does not already say: why it was dropped, or
   // that it is marked as not done by hand.
   const reason =
-    item.status === "dropped"
-      ? (item.dropped ?? "")
-      : item.status === "not-done"
-        ? why(item)
-        : "";
+    item.status === "dropped" ? (item.dropped ?? "") : item.status === "not-done" ? why(item) : "";
   return (
     `<tr id="item-${item.id}">` +
     `<td><code>${item.id}</code><span class="title">${h(item.title)}</span></td>` +
