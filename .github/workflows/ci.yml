@@ -165,11 +165,11 @@ jobs:
           grep -q "Content-Security-Policy\" content=\"default-src 'none'" roadmap-badges/progress.html || { echo "::error::the report has no Content Security Policy"; exit 1; }
           echo "All results are right."
 
-  # Publishes this repository's own report on GitHub Pages, from the gh-pages
-  # branch (docs/adr/0006). Only on pushes to main, once both jobs above pass.
-  # It is the only job that can write to the repository, so it runs nothing from
-  # the repository or its dependencies: it downloads the files that the checks
-  # job made and commits them with plain git.
+  # Records this repository's own report in the gh-pages branch and uploads it
+  # for GitHub Pages (docs/adr/0006). Only on pushes to main, once both jobs
+  # above pass. It is the only job that can write to the repository, so it runs
+  # nothing from the repository or its dependencies: it downloads the files that
+  # the checks job made and commits them with plain git.
   publish:
     name: Publish the report
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -178,7 +178,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
-    # One publish at a time, and one that has started is never cancelled.
+    # One publish or deploy at a time, and one that has started is never
+    # cancelled. A newer run that is waiting replaces an older one that is.
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -214,17 +215,42 @@ jobs:
           esac
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -R ../report/. .
-          # The report is also the site's front page. .nojekyll serves the files
-          # as they are, without GitHub Pages' Jekyll build.
+          # The report is also the site's front page.
           cp progress.html index.html
-          touch .nojekyll
           git add -A
           if git diff --cached --quiet; then
             echo "The report has not changed."
-            exit 0
+          else
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -q -m "Publish the report for $GITHUB_SHA"
+            git -c http.extraheader="$header" push -q origin HEAD:gh-pages
           fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Publish the report for $GITHUB_SHA"
-          git -c http.extraheader="$header" push -q origin HEAD:gh-pages
-          echo "Published the report for $GITHUB_SHA."
+          echo "Recorded the report for $GITHUB_SHA in gh-pages."
+
+      # A push made with this job's token does not start a Pages build, so the
+      # site is deployed from the same files by the deploy job. .git and hidden
+      # files are left out of the archive.
+      - name: Upload the site for GitHub Pages
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
