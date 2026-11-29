@@ -10,3 +10,4 @@ costs. New records copy [template.md](template.md) and take the next number.
 | [0003](0003-an-item-is-done-only-when-its-tests-pass.md) | Count an item as done only when its linked tests exist and pass  | accepted |
 | [0004](0004-read-junit-reports-with-sax.md)              | Read JUnit reports with sax in strict mode                       | accepted |
 | [0005](0005-draw-badges-by-hand-with-font-metrics.md)    | Draw the badges by hand, sized with widths read from a font file | accepted |
+| [0006](0006-publish-the-report-from-a-gh-pages-branch.md) | Keep the published report in a gh-pages branch and deploy it with Pages actions | accepted |
