@@ -21,15 +21,15 @@ export const MAX_COLUMNS = 20;
 const MAX_TITLE = 32;
 
 const PAD = 16;
-const CELL = 12;
+const CELL = 14;
 const GAP = 4;
 const STEP = CELL + GAP;
 /** Space between the title column, the cells and the counts. */
 const COLUMN_GAP = 12;
-const ROW_GAP = 10;
-const TITLE_SIZE = 14;
-const TEXT_SIZE = 12;
-const LEGEND_SIZE = 11;
+const ROW_GAP = 8;
+const TITLE_SIZE = 15;
+const TEXT_SIZE = 13;
+const LEGEND_SIZE = 12;
 /** Semibold text is wider than the regular widths in the table: measure it with room to spare. */
 const SEMIBOLD = 1.08;
 const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
@@ -43,13 +43,17 @@ const LEGEND: readonly { group: MapGroup; label: string }[] = [
 ];
 
 /**
- * Light colours first, dark under the media query. Text colours are GitHub's
- * own; the cell colours have at least 3:1 contrast with the page in both
- * themes (WCAG's minimum for graphics), which tests/map.test.ts checks.
+ * Light colours first, dark under the media query. The map draws its own
+ * background, a card like the badges, because an image in a README follows the
+ * system's theme, not GitHub's: text on a transparent map could end up dark on
+ * dark. Text colours are GitHub's own; the cell colours have at least 3:1
+ * contrast with the background in both themes (WCAG's minimum for graphics),
+ * which tests/report.test.ts checks.
  */
 export const MAP_COLORS = {
   light: {
     page: "#ffffff",
+    border: "#d1d9e0",
     text: "#1f2328",
     muted: "#59636e",
     done: "#1a7f37",
@@ -60,6 +64,7 @@ export const MAP_COLORS = {
   },
   dark: {
     page: "#0d1117",
+    border: "#3d444d",
     text: "#f0f6fc",
     muted: "#9198a1",
     done: "#2ea043",
@@ -74,11 +79,12 @@ type Palette = (typeof MAP_COLORS)["light" | "dark"];
 
 function rules(colors: Palette): string {
   return (
+    `.bg{fill:${colors.page};stroke:${colors.border}}` +
     `.t{fill:${colors.text}}.m{fill:${colors.muted}}` +
     `.done{fill:${colors.done}}.failed{fill:${colors.failed}}` +
     `.pending{fill:none;stroke:${colors.pending};stroke-width:1.5}` +
-    `.dropped{fill:none;stroke:${colors.dropped};stroke-width:1;stroke-dasharray:2 2}` +
-    `.x{stroke:${colors.mark};stroke-width:1.5;stroke-linecap:round}`
+    `.dropped,.strike{fill:none;stroke:${colors.dropped};stroke-width:1.5;stroke-linecap:round}` +
+    `.x{stroke:${colors.mark};stroke-width:2;stroke-linecap:round}`
   );
 }
 
@@ -124,7 +130,8 @@ export function renderMap(catalog: Catalog, result: Evaluation): string {
   const legend: string[] = [];
   let x = PAD;
   for (const { group, label } of LEGEND) {
-    legend.push(shape(group, x, y), text(label, x + CELL + 6, y + 10, "m", LEGEND_SIZE));
+    const baseline = y + CELL / 2 + LEGEND_SIZE * 0.35;
+    legend.push(shape(group, x, y), text(label, x + CELL + 6, baseline, "m", LEGEND_SIZE));
     x += CELL + 6 + Math.ceil(textWidth(label, LEGEND_SIZE)) + 16;
   }
   const legendWidth = x - 16 + PAD;
@@ -142,6 +149,7 @@ export function renderMap(catalog: Catalog, result: Evaluation): string {
     `    ${rules(MAP_COLORS.light)}`,
     `    @media (prefers-color-scheme:dark){${rules(MAP_COLORS.dark)}}`,
     "  </style>",
+    `  <rect class="bg" x="0.5" y="0.5" width="${String(width - 1)}" height="${String(height - 1)}" rx="6"/>`,
     `  <g font-family="${FONT_FAMILY}">`,
     `    <text x="${String(PAD)}" y="${String(PAD + TITLE_SIZE - 2)}" font-size="${String(TITLE_SIZE)}">` +
       `<tspan class="t" font-weight="600">${escapeXml(project)}</tspan>` +
@@ -207,8 +215,12 @@ function shape(group: MapGroup, x: number, y: number): string {
     }
     case "pending":
       return box(0.75, "pending");
+    // Outlined and struck through, like the "Dropped" label in the report.
     case "dropped":
-      return box(0.5, "dropped");
+      return (
+        box(0.75, "dropped") +
+        `<path class="strike" d="M${num(x + 3.5)} ${num(y + CELL / 2)}H${num(x + CELL - 3.5)}"/>`
+      );
   }
 }
 

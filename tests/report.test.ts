@@ -6,7 +6,7 @@ import { parseCatalog } from "../src/catalog/parse.js";
 import type { Catalog } from "../src/catalog/schema.js";
 import { evaluate } from "../src/evidence/evaluate.js";
 import { parseJUnitReport, type TestCase } from "../src/evidence/junit.js";
-import { CONTENT_SECURITY_POLICY, renderReport } from "../src/report/html.js";
+import { CONTENT_SECURITY_POLICY, FOLD_AFTER, renderReport } from "../src/report/html.js";
 import { fileUrl, relativeFilePath, sourceFromEnv, type Source } from "../src/report/links.js";
 import { MAP_COLORS, MAX_COLUMNS, renderMap } from "../src/report/map.js";
 
@@ -159,8 +159,8 @@ describe("renderMap @outputs.map", () => {
   it("draws one cell per item, with a cross on each failure", () => {
     const { catalog, result } = examples();
     const svg = renderMap(catalog, result);
-    // 16 items and 4 legend swatches.
-    expect(svg.match(/<rect /g)).toHaveLength(16 + 4);
+    // The background, 16 items and 4 legend swatches.
+    expect(svg.match(/<rect /g)).toHaveLength(1 + 16 + 4);
     // 4 failed items and the legend's.
     expect(svg.match(/class="x"/g)).toHaveLength(4 + 1);
     expect(svg).toContain("<title>pytest.legacy: Legacy parser (Dropped)</title>");
@@ -221,7 +221,9 @@ describe("renderReport @outputs.report", () => {
     expect(html).toContain('<tr id="item-vitest.list">');
     expect(html).toContain('<span class="pill failed">Failed</span>');
     expect(html).toContain('<span class="pill pending">No tests</span>');
-    expect(html).toContain("no test is tagged @vitest.import");
+    expect(html).toContain("No test is tagged <code>@vitest.import</code>.");
+    // The reason is not repeated next to the result when the tests column says it.
+    expect(html).not.toContain("no test is tagged @vitest.import");
     expect(html).toContain(
       '<span class="test missing">Not found</span> <span class="name">test_removed</span>',
     );
@@ -284,6 +286,48 @@ describe("renderReport @outputs.report", () => {
     const result = evaluate(catalog, [tc("x @a.b"), tc("x @a.b", "passed", true)]);
     const html = renderReport(catalog, result, { isFile: always });
     expect(html).toContain('<span class="note">(passed after a retry, ran 2 times)</span>');
+  });
+
+  it(`folds the passing and skipped tests away when an item has more than ${String(FOLD_AFTER)}`, () => {
+    const catalog: Catalog = {
+      project: "demo",
+      areas: [
+        {
+          id: "a",
+          title: "A",
+          items: [
+            { id: "a.few", title: "Few", evidence: "junit" },
+            {
+              id: "a.many",
+              title: "Many",
+              evidence: "junit",
+              tests: [{ name: "gone" }],
+            },
+          ],
+        },
+      ],
+    };
+    const result = evaluate(catalog, [
+      ...Array.from({ length: FOLD_AFTER }, (_, n) => tc(`few ${String(n)} @a.few`)),
+      tc("broken @a.many", "failed"),
+      tc("skipped @a.many", "skipped"),
+      ...Array.from({ length: FOLD_AFTER }, (_, n) => tc(`many ${String(n)} @a.many`)),
+    ]);
+    const html = renderReport(catalog, result, { isFile: always });
+    const [few, many] = html.split('<tr id="item-a.many">') as [string, string];
+
+    expect(few).not.toContain("<details>");
+    expect(few.match(/class="test passed"/g)).toHaveLength(FOLD_AFTER);
+
+    // The failure and the test not found stay in sight, before the fold.
+    const fold = many.indexOf("<details>");
+    expect(fold).toBeGreaterThan(many.indexOf("broken @a.many"));
+    expect(fold).toBeGreaterThan(many.indexOf("Not found"));
+    expect(many).toContain(
+      `<summary>${String(FOLD_AFTER + 3)} tests: <span class="bad">1 failed</span>, 1 not found, ${String(FOLD_AFTER)} passed, 1 skipped</summary>`,
+    );
+    expect(many.slice(fold)).toContain("skipped @a.many");
+    expect(many.slice(fold)).not.toContain("broken @a.many");
   });
 
   it("says when an item is decided by hand, and when an area has no items", () => {

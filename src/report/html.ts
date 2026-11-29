@@ -144,7 +144,14 @@ function areaSection(area: AreaResult, options: ReportOptions): string {
 
 function itemRow(item: ItemResult, options: ReportOptions): string {
   const group = mapGroup(item.status);
-  const reason = item.status === "dropped" ? (item.dropped ?? "") : why(item);
+  // Only what the tests column does not already say: why it was dropped, or
+  // that it is marked as not done by hand.
+  const reason =
+    item.status === "dropped"
+      ? (item.dropped ?? "")
+      : item.status === "not-done"
+        ? why(item)
+        : "";
   return (
     `<tr id="item-${item.id}">` +
     `<td><code>${item.id}</code><span class="title">${h(item.title)}</span></td>` +
@@ -155,20 +162,55 @@ function itemRow(item: ItemResult, options: ReportOptions): string {
   );
 }
 
+/** With more tests than this, the ones that pass or are skipped are folded away. */
+export const FOLD_AFTER = 5;
+
+/**
+ * The item's tests. Failures and tests not found always show, first; when
+ * there are many tests, the rest are folded under a summary such as
+ * "31 tests: 2 failed, 29 passed", so an item with dozens of passing tests
+ * does not take a whole screen.
+ */
 function testsCell(item: ItemResult, options: ReportOptions): string {
-  if (item.evidence === "manual")
+  if (item.evidence === "manual") {
     return '<span class="none">Decided by hand in the catalog.</span>';
-  const lines = [
-    ...item.tests.map((test) => testLine(test, options)),
+  }
+  const failing = item.tests.filter((test) => test.status === "failed" || test.status === "error");
+  const others = item.tests.filter((test) => test.status === "passed" || test.status === "skipped");
+  const shown = [
+    ...failing.map((test) => testLine(test, options)),
     ...item.missing.map(
       (selector) =>
         `<li><span class="test missing">Not found</span> <span class="name">${h(selector.name)}</span></li>`,
     ),
   ];
-  if (lines.length === 0) {
+  const rest = others.map((test) => testLine(test, options));
+  const count = shown.length + rest.length;
+  if (count === 0) {
     return `<span class="none">No test is tagged <code>@${item.id}</code>.</span>`;
   }
+  if (count <= FOLD_AFTER || rest.length === 0) return list([...shown, ...rest]);
+
+  const parts = [
+    failing.length > 0 ? `<span class="bad">${String(failing.length)} failed</span>` : "",
+    item.missing.length > 0 ? `${String(item.missing.length)} not found` : "",
+    countOf(others, "passed", "passed"),
+    countOf(others, "skipped", "skipped"),
+  ].filter((part) => part !== "");
+  return (
+    (shown.length > 0 ? list(shown) : "") +
+    `<details><summary>${plural(count, "test")}: ${parts.join(", ")}</summary>` +
+    `${list(rest)}</details>`
+  );
+}
+
+function list(lines: readonly string[]): string {
   return `<ul class="tests">${lines.join("")}</ul>`;
+}
+
+function countOf(tests: readonly Test[], status: Test["status"], word: string): string {
+  const n = tests.filter((test) => test.status === status).length;
+  return n > 0 ? `${String(n)} ${word}` : "";
 }
 
 function testLine(test: Test, options: ReportOptions): string {
@@ -229,15 +271,15 @@ h2{font-size:20px;margin:40px 0 12px;padding-bottom:8px;border-bottom:1px solid 
 .meta,.count,.why,.note,.file,.none,.empty,footer{color:var(--muted)}
 .meta{margin:0;font-size:14px}
 .count{font-size:14px;font-weight:400;margin-left:8px}
-.map{margin:24px 0 0;padding:16px;border:1px solid var(--line);border-radius:6px;overflow-x:auto}
-.map img{display:block;max-width:none}
+.map{margin:24px 0 0;width:fit-content;max-width:100%}
+.map img{display:block;max-width:100%;height:auto}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
 thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2px}
 .num{text-align:right;font-variant-numeric:tabular-nums}
-.areas td.progress{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
-.bar{display:inline-block;width:120px;height:8px;border-radius:4px;background:var(--pending-bg);overflow:hidden}
+.areas td.progress{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{display:inline-block;vertical-align:middle;margin-right:8px;width:120px;height:8px;border-radius:4px;background:var(--pending-bg);overflow:hidden}
 .bar span{display:block;height:100%;background:var(--bar)}
 .items td:first-child{width:34%}
 .items td:nth-child(2){width:24%}
@@ -249,14 +291,25 @@ thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2
 .pill.pending,.pill.dropped,.test.skipped,.test.missing{color:var(--pending);background:var(--pending-bg)}
 .pill.dropped{text-decoration:line-through}
 .tests,.orphans{margin:0;padding:0;list-style:none}
-.tests li{margin:0 0 6px;overflow-wrap:anywhere}
+.tests li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;margin:0 0 6px;overflow-wrap:anywhere}
+.tests .name,.tests .file,.tests .note{grid-column:2}
+details{margin-top:6px}
+summary{cursor:pointer;font-size:14px;padding:4px 0;color:var(--muted)}
+details .tests{margin-top:6px}
+.bad{color:var(--failed);font-weight:600}
 .tests li:last-child{margin-bottom:0}
 .name{font-size:14px}
 .file{display:block;font-size:12px;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
 a.file{color:var(--link)}
 .orphans li{margin:0 0 6px}
 footer{max-width:1000px;margin:0 auto;padding:24px 16px 48px;font-size:13px;border-top:1px solid var(--line)}
-@media (max-width:640px){.items td:first-child,.items td:nth-child(2){width:auto}.bar{width:64px}}
+@media (max-width:640px){.bar{width:64px}
+.items thead{display:none}
+.items,.items tbody{display:block}
+.items tr{display:grid;grid-template-columns:1fr auto;column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.items td{display:block;border:0;padding:0;width:auto}
+.items td:first-child,.items td:nth-child(2){width:auto}
+.items td:nth-child(3){grid-column:1/-1;margin-top:8px}}
 `
   .trim()
   .replace(/\n/g, "");
