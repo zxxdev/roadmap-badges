@@ -28,15 +28,16 @@ inputs:
     default: "false"
   output:
     description: >-
-      Folder for the SVG badges, relative to the repository root: badge.svg for the whole
-      catalog and badge-<area id>.svg for each area. Created if needed; files already there
+      Folder for the results, relative to the repository root: badge.svg for the whole
+      catalog, badge-<area id>.svg for each area, the progress map progress.svg and the
+      report progress.html. Created if needed; files already there
       with other names are left alone. Absolute paths and ".." are refused.
     required: false
     default: roadmap-badges
 
 outputs:
   output:
-    description: The folder the badges were written to.
+    description: The folder the badges, the map and the report were written to.
   areas:
     description: Number of areas in the catalog.
   items:

@@ -3,14 +3,19 @@
  * tested with a fake runner: index.ts passes the real one.
  *
  * It reads the catalog and the JUnit reports, decides which items are done,
- * draws the badges and reports the progress of each area.
+ * draws the badges, the progress map and the HTML report, and reports the
+ * progress of each area.
  */
 import { normalize, posix } from "node:path";
 import { buildBadges } from "./badges/build.js";
 import { formatError, parseCatalog } from "./catalog/parse.js";
 import type { Catalog } from "./catalog/schema.js";
-import { evaluate, type Evaluation, type ItemResult, type Test } from "./evidence/evaluate.js";
+import { evaluate, type Evaluation, type Test } from "./evidence/evaluate.js";
 import { parseJUnitReport, ReportError, type TestCase } from "./evidence/junit.js";
+import { renderReport, REPORT_FILE } from "./report/html.js";
+import { sourceFromEnv } from "./report/links.js";
+import { MAP_FILE, progressWords, renderMap } from "./report/map.js";
+import { plural, shorten, why } from "./report/status.js";
 
 /** A place in a file, for annotations on the pull request. Line and column start at 1. */
 export interface FileLocation {
@@ -34,8 +39,12 @@ export interface Runner {
   readFile(path: string): string | undefined;
   /** The files that match a glob pattern, sorted. */
   findFiles(pattern: string): string[];
+  /** True if the path is a file, relative to the repository's root. */
+  isFile(path: string): boolean;
   /** Writes a text file, creating its folder if needed. */
   writeFile(path: string, text: string): void;
+  /** An environment variable, such as GITHUB_SHA, or undefined if it is not set. */
+  getEnv(name: string): string | undefined;
   setFailed(message: string): void;
 }
 
@@ -83,19 +92,29 @@ export async function run(runner: Runner): Promise<void> {
           `${plural(reports.files, "report")}.`,
       );
     }
-    runner.info(`roadmap-badges: ${progressText(result)}.`);
+    runner.info(`roadmap-badges: ${progressWords(result)}.`);
     runner.setOutput("done", String(result.done));
     runner.setOutput("percent", result.percent === null ? "" : String(result.percent));
 
     const badges = buildBadges(catalog, result);
     for (const badge of badges) runner.writeFile(posix.join(output, badge.name), badge.svg);
+    runner.writeFile(posix.join(output, MAP_FILE), renderMap(catalog, result));
+    const source = sourceFromEnv((name) => runner.getEnv(name));
+    runner.writeFile(
+      posix.join(output, REPORT_FILE),
+      renderReport(catalog, result, { source, isFile: (file) => runner.isFile(file) }),
+    );
     const folder = `${output.replace(/[\\/]+$/, "")}/`;
-    runner.info(`roadmap-badges: wrote ${plural(badges.length, "badge")} to ${folder}.`);
+    runner.info(
+      `roadmap-badges: wrote ${plural(badges.length, "badge")}, ${MAP_FILE} and ` +
+        `${REPORT_FILE} to ${folder}.`,
+    );
     runner.setOutput("output", output);
 
     await runner.addSummary(
       summary(path, catalog, result, reports.files) +
-        `\n${plural(badges.length, "badge")} written to ${codeSpan(folder)}.\n`,
+        `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
+        `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n`,
     );
 
     if (strict && result.orphans.length > 0) {
@@ -256,12 +275,6 @@ function orphanMessage(tag: string, tests: readonly Test[]): string {
   return `roadmap-badges: the tag @${tag}${where}${more} matches no item in the catalog. Is the id misspelt?`;
 }
 
-function progressText({ done, total, percent }: Evaluation): string {
-  return percent === null
-    ? "no items to count"
-    : `${String(done)} of ${plural(total, "item")} done (${String(percent)}%)`;
-}
-
 function summary(path: string, catalog: Catalog, result: Evaluation, reports: number): string {
   const rows = result.areas.map(
     (area) =>
@@ -274,7 +287,7 @@ function summary(path: string, catalog: Catalog, result: Evaluation, reports: nu
       : `Catalog ${codeSpan(path)}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
 
   let text =
-    `${HEADING}**${tableCell(catalog.project)}**: ${progressText(result)}. ${source}\n\n` +
+    `${HEADING}**${tableCell(catalog.project)}**: ${progressWords(result)}. ${source}\n\n` +
     "| Area | Done | Items | Progress | Dropped |\n| --- | ---: | ---: | ---: | ---: |\n" +
     rows.join("\n") +
     "\n";
@@ -313,39 +326,6 @@ function summary(path: string, catalog: Catalog, result: Evaluation, reports: nu
   }
   if (notes.length > 0) text += `\n${notes.map((note) => `- ${note}`).join("\n")}\n`;
   return text;
-}
-
-/** Why an item is not done, in a few words. */
-function why(item: ItemResult): string {
-  const names = (tests: readonly { name: string }[]) => {
-    const [first, ...rest] = tests;
-    if (first === undefined) return "";
-    return `"${shorten(first.name)}"${rest.length > 0 ? ` and ${String(rest.length)} more` : ""}`;
-  };
-  switch (item.status) {
-    case "failed":
-      return `failed: ${names(item.tests.filter((test) => test.status === "failed" || test.status === "error"))}`;
-    case "missing-tests":
-      return `not in any report: ${names(item.missing)}`;
-    case "skipped":
-      return `skipped: ${names(item.tests.filter((test) => test.status === "skipped"))}`;
-    case "no-tests":
-      return `no test is tagged @${item.id}`;
-    case "not-done":
-      return "marked as not done";
-    case "done":
-    case "dropped":
-      return "";
-  }
-}
-
-function shorten(text: string, max = 80): string {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-}
-
-function plural(count: number, word: string): string {
-  return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /** Text inside a code span: no backticks, and on one line. */

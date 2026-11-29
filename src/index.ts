@@ -53,10 +53,12 @@ await run({
     globSync(pattern, { exclude: (path) => SKIPPED_FOLDERS.has(basename(path)) })
       .filter((path) => statSync(path).isFile())
       .sort(),
+  isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false,
   writeFile: (path, text) => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text, "utf8");
   },
+  getEnv: (name) => process.env[name],
   setFailed: (message) => {
     core.setFailed(message);
   },
