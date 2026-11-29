@@ -7,12 +7,7 @@ import type { Catalog } from "../src/catalog/schema.js";
 import { evaluate } from "../src/evidence/evaluate.js";
 import { parseJUnitReport, type TestCase } from "../src/evidence/junit.js";
 import { CONTENT_SECURITY_POLICY, renderReport } from "../src/report/html.js";
-import {
-  fileUrl,
-  relativeFilePath,
-  sourceFromEnv,
-  type Source,
-} from "../src/report/links.js";
+import { fileUrl, relativeFilePath, sourceFromEnv, type Source } from "../src/report/links.js";
 import { MAP_COLORS, MAX_COLUMNS, renderMap } from "../src/report/map.js";
 
 const SOURCE: Source = {
@@ -67,7 +62,9 @@ const HOSTILE_CATALOG: Catalog = {
     {
       id: "docs",
       title: "Docs",
-      items: [{ id: "docs.guide", title: "Guide", evidence: "manual", done: false, dropped: HOSTILE }],
+      items: [
+        { id: "docs.guide", title: "Guide", evidence: "manual", done: false, dropped: HOSTILE },
+      ],
     },
   ],
 };
@@ -178,7 +175,9 @@ describe("renderMap @outputs.map", () => {
     }));
     const catalog: Catalog = { project: "wide", areas: [{ id: "a", title: "A", items }] };
     const svg = renderMap(catalog, evaluate(catalog, []));
-    const ys = new Set(Array.from(svg.matchAll(/<rect class="done" x="[\d.]+" y="([\d.]+)"/g), (m) => m[1]));
+    const ys = new Set(
+      Array.from(svg.matchAll(/<rect class="done" x="[\d.]+" y="([\d.]+)"/g), (m) => m[1]),
+    );
     // Done cells on two lines, and the legend's swatch.
     expect(ys.size).toBe(3);
   });
@@ -195,7 +194,9 @@ describe("renderMap @outputs.map", () => {
     for (const theme of ["light", "dark"] as const) {
       const colors = MAP_COLORS[theme];
       for (const key of ["done", "failed", "pending", "dropped", "text", "muted"] as const) {
-        expect(contrastRatio(colors[key], colors.page), `${theme} ${key}`).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(colors[key], colors.page), `${theme} ${key}`).toBeGreaterThanOrEqual(
+          3,
+        );
       }
       expect(contrastRatio(colors.mark, colors.failed), `${theme} cross`).toBeGreaterThanOrEqual(3);
     }
@@ -221,8 +222,12 @@ describe("renderReport @outputs.report", () => {
     expect(html).toContain('<span class="pill failed">Failed</span>');
     expect(html).toContain('<span class="pill pending">No tests</span>');
     expect(html).toContain("no test is tagged @vitest.import");
-    expect(html).toContain('<span class="test missing">Not found</span> <span class="name">test_removed</span>');
-    expect(html).toContain('<span class="pill dropped">Dropped</span><span class="why">Replaced by pytest.parse</span>');
+    expect(html).toContain(
+      '<span class="test missing">Not found</span> <span class="name">test_removed</span>',
+    );
+    expect(html).toContain(
+      '<span class="pill dropped">Dropped</span><span class="why">Replaced by pytest.parse</span>',
+    );
     expect(html).toContain("<code>@vitest.gte</code>");
   });
 
@@ -231,7 +236,9 @@ describe("renderReport @outputs.report", () => {
     const html = renderReport(catalog, result, { isFile: always });
     expect(CONTENT_SECURITY_POLICY).toContain("default-src 'none'");
     expect(CONTENT_SECURITY_POLICY).not.toContain("script-src");
-    expect(html).toContain(`<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`);
+    expect(html).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
+    );
     expect(html).not.toMatch(/<script|<link|<iframe|<form|@import|url\(/i);
   });
 
@@ -242,7 +249,9 @@ describe("renderReport @outputs.report", () => {
     expect(html).not.toContain('"x")');
     expect(html).not.toContain("\u{202E}");
     expect(html).not.toContain("\u{1}");
-    expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos;");
+    expect(html).toContain(
+      "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos;",
+    );
     await expect(html).toMatchFileSnapshot("./__snapshots__/report/escaped.html");
   });
 

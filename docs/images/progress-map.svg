@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="142" viewBox="0 0 352 142" role="img" aria-label="junit-examples progress map: 6 of 15 items done (40%)">
+  <title>junit-examples progress map: 6 of 15 items done (40%)</title>
+  <desc>Vitest: 2 of 5 items done (40%). Not done: vitest.list, vitest.export, vitest.import. Pester: 2 of 4 items done (50%). Not done: pester.report, pester.remote. pytest: 2 of 6 items done (33%). Not done: pytest.render, pytest.network, pytest.setup, pytest.removed.</desc>
+  <style>
+    .t{fill:#1f2328}.m{fill:#59636e}.done{fill:#1a7f37}.failed{fill:#cf222e}.pending{fill:none;stroke:#818b98;stroke-width:1.5}.dropped{fill:none;stroke:#818b98;stroke-width:1;stroke-dasharray:2 2}.x{stroke:#ffffff;stroke-width:1.5;stroke-linecap:round}
+    @media (prefers-color-scheme:dark){.t{fill:#f0f6fc}.m{fill:#9198a1}.done{fill:#2ea043}.failed{fill:#f85149}.pending{fill:none;stroke:#656c76;stroke-width:1.5}.dropped{fill:none;stroke:#656c76;stroke-width:1;stroke-dasharray:2 2}.x{stroke:#0d1117;stroke-width:1.5;stroke-linecap:round}}
+  </style>
+  <g font-family="Verdana,DejaVu Sans,sans-serif">
+    <text x="16" y="28" font-size="14"><tspan class="t" font-weight="600">junit-examples</tspan><tspan class="m"> · 6 of 15 items done (40%)</tspan></text>
+    <text class="t" x="16" y="54.2" font-size="12">Vitest</text>
+    <text class="m" x="244" y="54.2" font-size="12" text-anchor="end">2/5 · 40%</text>
+    <g><title>vitest.get: Get one user (Done)</title><rect class="done" x="66" y="44" width="12" height="12" rx="2"/></g>
+    <g><title>vitest.get-all: Get every user (Done)</title><rect class="done" x="82" y="44" width="12" height="12" rx="2"/></g>
+    <g><title>vitest.list: List users (Failed)</title><rect class="failed" x="98" y="44" width="12" height="12" rx="2"/><path class="x" d="M101.5 47.5L106.5 52.5M106.5 47.5L101.5 52.5"/></g>
+    <g><title>vitest.export: Export users (Skipped)</title><rect class="pending" x="114.8" y="44.8" width="10.5" height="10.5" rx="2"/></g>
+    <g><title>vitest.import: Import users (No tests)</title><rect class="pending" x="130.8" y="44.8" width="10.5" height="10.5" rx="2"/></g>
+    <text class="t" x="16" y="76.2" font-size="12">Pester</text>
+    <text class="m" x="244" y="76.2" font-size="12" text-anchor="end">2/4 · 50%</text>
+    <g><title>pester.audit: Read the audit log (Done)</title><rect class="done" x="66" y="66" width="12" height="12" rx="2"/></g>
+    <g><title>pester.report: Write the report (Failed)</title><rect class="failed" x="82" y="66" width="12" height="12" rx="2"/><path class="x" d="M85.5 69.5L90.5 74.5M90.5 69.5L85.5 74.5"/></g>
+    <g><title>pester.remote: Audit a remote computer (Skipped)</title><rect class="pending" x="98.8" y="66.8" width="10.5" height="10.5" rx="2"/></g>
+    <g><title>pester.inventory: List the installed software (Done)</title><rect class="done" x="114" y="66" width="12" height="12" rx="2"/></g>
+    <text class="t" x="16" y="98.2" font-size="12">pytest</text>
+    <text class="m" x="244" y="98.2" font-size="12" text-anchor="end">2/6 · 33%</text>
+    <g><title>pytest.parse: Parse numbers (Done)</title><rect class="done" x="66" y="88" width="12" height="12" rx="2"/></g>
+    <g><title>pytest.render: Render HTML (Failed)</title><rect class="failed" x="82" y="88" width="12" height="12" rx="2"/><path class="x" d="M85.5 91.5L90.5 96.5M90.5 91.5L85.5 96.5"/></g>
+    <g><title>pytest.network: Call the network (Skipped)</title><rect class="pending" x="98.8" y="88.8" width="10.5" height="10.5" rx="2"/></g>
+    <g><title>pytest.param: Check parameters (Done)</title><rect class="done" x="114" y="88" width="12" height="12" rx="2"/></g>
+    <g><title>pytest.setup: Set up the database (Failed)</title><rect class="failed" x="130" y="88" width="12" height="12" rx="2"/><path class="x" d="M133.5 91.5L138.5 96.5M138.5 91.5L133.5 96.5"/></g>
+    <g><title>pytest.removed: A test that was deleted (Test missing)</title><rect class="pending" x="146.8" y="88.8" width="10.5" height="10.5" rx="2"/></g>
+    <g><title>pytest.legacy: Legacy parser (Dropped)</title><rect class="dropped" x="162.5" y="88.5" width="11" height="11" rx="2"/></g>
+    <rect class="done" x="16" y="114" width="12" height="12" rx="2"/>
+    <text class="m" x="34" y="124" font-size="11">Done</text>
+    <rect class="failed" x="79" y="114" width="12" height="12" rx="2"/><path class="x" d="M82.5 117.5L87.5 122.5M87.5 117.5L82.5 122.5"/>
+    <text class="m" x="97" y="124" font-size="11">Failed</text>
+    <rect class="pending" x="146.8" y="114.8" width="10.5" height="10.5" rx="2"/>
+    <text class="m" x="164" y="124" font-size="11">Not done yet</text>
+    <rect class="dropped" x="252.5" y="114.5" width="11" height="11" rx="2"/>
+    <text class="m" x="270" y="124" font-size="11">Dropped</text>
+  </g>
+</svg>

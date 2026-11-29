@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="535" height="120" viewBox="0 0 535 120" role="img" aria-label="&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos; evil progress map: 0 of 1 item done (0%)">
+  <title>&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos; evil progress map: 0 of 1 item done (0%)</title>
+  <desc>&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp;…: 0 of 1 item done (0%). Not done: api.get. Docs: no items to count.</desc>
+  <style>
+    .t{fill:#1f2328}.m{fill:#59636e}.done{fill:#1a7f37}.failed{fill:#cf222e}.pending{fill:none;stroke:#818b98;stroke-width:1.5}.dropped{fill:none;stroke:#818b98;stroke-width:1;stroke-dasharray:2 2}.x{stroke:#ffffff;stroke-width:1.5;stroke-linecap:round}
+    @media (prefers-color-scheme:dark){.t{fill:#f0f6fc}.m{fill:#9198a1}.done{fill:#2ea043}.failed{fill:#f85149}.pending{fill:none;stroke:#656c76;stroke-width:1.5}.dropped{fill:none;stroke:#656c76;stroke-width:1;stroke-dasharray:2 2}.x{stroke:#0d1117;stroke-width:1.5;stroke-linecap:round}}
+  </style>
+  <g font-family="Verdana,DejaVu Sans,sans-serif">
+    <text x="16" y="28" font-size="14"><tspan class="t" font-weight="600">&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos; evil</tspan><tspan class="m"> · 0 of 1 item done (0%)</tspan></text>
+    <text class="t" x="16" y="54.2" font-size="12">&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp;…</text>
+    <text class="m" x="294" y="54.2" font-size="12" text-anchor="end">0/1 · 0%</text>
+    <g><title>api.get: &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos; evil (No tests)</title><rect class="pending" x="220.8" y="44.8" width="10.5" height="10.5" rx="2"/></g>
+    <text class="t" x="16" y="76.2" font-size="12">Docs</text>
+    <text class="m" x="294" y="76.2" font-size="12" text-anchor="end">–</text>
+    <g><title>docs.guide: Guide (Dropped)</title><rect class="dropped" x="220.5" y="66.5" width="11" height="11" rx="2"/></g>
+    <rect class="done" x="16" y="92" width="12" height="12" rx="2"/>
+    <text class="m" x="34" y="102" font-size="11">Done</text>
+    <rect class="failed" x="79" y="92" width="12" height="12" rx="2"/><path class="x" d="M82.5 95.5L87.5 100.5M87.5 95.5L82.5 100.5"/>
+    <text class="m" x="97" y="102" font-size="11">Failed</text>
+    <rect class="pending" x="146.8" y="92.8" width="10.5" height="10.5" rx="2"/>
+    <text class="m" x="164" y="102" font-size="11">Not done yet</text>
+    <rect class="dropped" x="252.5" y="92.5" width="11" height="11" rx="2"/>
+    <text class="m" x="270" y="102" font-size="11">Dropped</text>
+  </g>
+</svg>

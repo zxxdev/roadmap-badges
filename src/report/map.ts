@@ -182,7 +182,9 @@ function description(result: Evaluation): string {
 
 function cell(item: ItemResult, x: number, y: number): string {
   const group = mapGroup(item.status);
-  const tip = escapeXml(`${item.id}: ${cleanText(item.title, 100)} (${STATUS_LABELS[item.status]})`);
+  const tip = escapeXml(
+    `${item.id}: ${cleanText(item.title, 100)} (${STATUS_LABELS[item.status]})`,
+  );
   return `<g><title>${tip}</title>${shape(group, x, y)}</g>`;
 }
 

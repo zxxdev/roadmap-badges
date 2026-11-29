@@ -156,7 +156,8 @@ function itemRow(item: ItemResult, options: ReportOptions): string {
 }
 
 function testsCell(item: ItemResult, options: ReportOptions): string {
-  if (item.evidence === "manual") return '<span class="none">Decided by hand in the catalog.</span>';
+  if (item.evidence === "manual")
+    return '<span class="none">Decided by hand in the catalog.</span>';
   const lines = [
     ...item.tests.map((test) => testLine(test, options)),
     ...item.missing.map(
