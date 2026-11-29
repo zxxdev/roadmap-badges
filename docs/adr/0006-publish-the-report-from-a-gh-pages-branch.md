@@ -47,12 +47,14 @@ Option 3.
   nothing else.
 - **One at a time**: both jobs share a concurrency group that never cancels a running job, and
   runs on `main` are no longer cancelled by a newer push. A newer run that is waiting replaces
-  an older one that is, so the last run wins.
+  an older one that is, so the last run wins: with three pushes in quick succession, the middle
+  one publishes nothing.
 
 ## Consequences
 
-- The history can read the previous state from `gh-pages` with git: no cache, and every version
-  stays in the branch's log, so a bad run can be undone.
+- The history can read the previous state from `gh-pages` with git: no cache, and every
+  publication that ran stays in the branch's log, so a bad run can be undone. It is a record of
+  publications, not of every commit on `main`.
 - A job with `contents: write` exists. It is kept small and does not install or run anything from
   the repository, which is where a compromised dependency would act.
 - The site and the branch could differ if the deploy fails after the push. The next run deploys

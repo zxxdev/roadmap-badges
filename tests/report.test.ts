@@ -324,10 +324,25 @@ describe("renderReport @outputs.report", () => {
     expect(fold).toBeGreaterThan(many.indexOf("broken @a.many"));
     expect(fold).toBeGreaterThan(many.indexOf("Not found"));
     expect(many).toContain(
-      `<summary>${String(FOLD_AFTER + 3)} tests: <span class="bad">1 failed</span>, 1 not found, ${String(FOLD_AFTER)} passed, 1 skipped</summary>`,
+      `<summary>${String(FOLD_AFTER + 1)} more: ${String(FOLD_AFTER)} passed, 1 skipped</summary>`,
     );
     expect(many.slice(fold)).toContain("skipped @a.many");
     expect(many.slice(fold)).not.toContain("broken @a.many");
+  });
+
+  it("counts every test in the fold's summary when none failed", () => {
+    const catalog: Catalog = {
+      project: "demo",
+      areas: [{ id: "a", title: "A", items: [{ id: "a.b", title: "B", evidence: "junit" }] }],
+    };
+    const result = evaluate(
+      catalog,
+      Array.from({ length: FOLD_AFTER + 1 }, (_, n) => tc(`t ${String(n)} @a.b`)),
+    );
+    const html = renderReport(catalog, result, { isFile: always });
+    expect(html).toContain(
+      `<details><summary>${String(FOLD_AFTER + 1)} tests: ${String(FOLD_AFTER + 1)} passed</summary>`,
+    );
   });
 
   it("says when an item is decided by hand, and when an area has no items", () => {
