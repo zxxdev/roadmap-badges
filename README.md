@@ -5,12 +5,21 @@ do and the results of its own tests, and publishes the result as badges, a progr
 history.
 
 [![CI](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml/badge.svg)](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml)
+[![Progress](https://zxxdev.github.io/roadmap-badges/badge.svg)](https://zxxdev.github.io/roadmap-badges/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > **Status: early development.** Today the action reads the catalog and the JUnit test reports,
-> decides which items are done, reports the progress of each area in the job summary and draws
-> an SVG badge for each area. Publishing them on GitHub Pages, with a progress map and a report,
-> comes next (see [Roadmap](#limitations-and-roadmap)).
+> decides which items are done, reports the progress of each area in the job summary, and draws
+> an SVG badge for each area, a progress map and an HTML report. The history comes next (see
+> [Roadmap](#limitations-and-roadmap)).
+
+This repository measures itself with the action. On every push to `main`, CI runs it on this
+repository's catalog and the report of its own tests, and publishes the result on GitHub Pages:
+the progress badge above, this map and the
+[full report](https://zxxdev.github.io/roadmap-badges/), which lists every item, why it is not
+done yet, and the tests that prove it.
+
+<a href="https://zxxdev.github.io/roadmap-badges/"><img src="https://zxxdev.github.io/roadmap-badges/progress.svg" alt="This repository's progress map, published by CI: one row per area and one square per item, coloured by its result."></a>
 
 <p>
   <img src="docs/images/badges/progress-0.svg" alt="Badge: progress 0%, red">
@@ -57,10 +66,16 @@ the list grew.
   not done.
 - Draws an **SVG badge** for each area and one for the whole catalog, coloured by thresholds you
   can change, with readable contrast and the meaning in words for screen readers.
+- Draws a **progress map** (`progress.svg`): one row per area and one square per item, coloured
+  by its result, readable on light and dark pages.
+- Writes an **HTML report** (`progress.html`): every item with its result, the reason when it is
+  not done, and its tests, each linked to its file in the repository.
 
-Planned (see [Roadmap](#limitations-and-roadmap)): **metric JSON** files with a target, a
-**progress map**, an HTML report that links each item to its tests, publishing on **GitHub
-Pages**, and a **history** in the Pages branch.
+The action writes files; your workflow decides where they go. This repository publishes them on
+GitHub Pages (see [Publishing on GitHub Pages](#publishing-on-github-pages)).
+
+Planned (see [Roadmap](#limitations-and-roadmap)): **metric JSON** files with a target and a
+**history** in the Pages branch.
 
 ## How it differs from existing actions
 
@@ -90,18 +105,18 @@ JUnit reports they write:
   with:
     reports: reports/*.xml
 - run: echo "${{ steps.progress.outputs.done }} of ${{ steps.progress.outputs.items }} items done"
-- uses: actions/upload-artifact@v7 # the badges, until the action publishes them on Pages
+- uses: actions/upload-artifact@v7 # the badges, the map and the report
   with:
-    name: badges
+    name: report
     path: ${{ steps.progress.outputs.output }}
 ```
 
-| Input     | Default          | Description                                                                                                                                 |
-| --------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog` | `progress.yml`   | Path to the catalog, relative to the repository root. The step fails if it is missing or wrong.                                             |
-| `reports` | (none)           | JUnit XML reports: glob patterns, one per line. Each must match at least one file. Needed when the catalog has items proved by tests.       |
-| `strict`  | `false`          | When `true`, a tag in a test name that matches no item fails the step instead of warning.                                                   |
-| `output`  | `roadmap-badges` | Folder for the SVG badges, inside the repository, created if needed. Other files in it are left alone; absolute paths and `..` are refused. |
+| Input     | Default          | Description                                                                                                                                                     |
+| --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog` | `progress.yml`   | Path to the catalog, relative to the repository root. The step fails if it is missing or wrong.                                                                 |
+| `reports` | (none)           | JUnit XML reports: glob patterns, one per line. Each must match at least one file. Needed when the catalog has items proved by tests.                           |
+| `strict`  | `false`          | When `true`, a tag in a test name that matches no item fails the step instead of warning.                                                                       |
+| `output`  | `roadmap-badges` | Folder for the badges, the map and the report, inside the repository, created if needed. Other files in it are left alone; absolute paths and `..` are refused. |
 
 | Output    | Description                                                                            |
 | --------- | -------------------------------------------------------------------------------------- |
@@ -110,7 +125,7 @@ JUnit reports they write:
 | `dropped` | Number of dropped items.                                                               |
 | `done`    | Number of items done.                                                                  |
 | `percent` | Percentage done, rounded down so that 100 means everything. Empty if nothing to count. |
-| `output`  | The folder the badges were written to.                                                 |
+| `output`  | The folder the badges, the map and the report were written to.                         |
 
 ### Badges
 
@@ -160,6 +175,45 @@ Below the table, a folded list gives the 9 items not done with their reasons, fo
 > | `vitest.list` List users                 | Vitest | failed: "users &gt; lists users in pages @vitest.list" |
 > | `vitest.import` Import users             | Vitest | no test is tagged @vitest.import                       |
 > | `pytest.removed` A test that was deleted | pytest | not in any report: "test_removed"                      |
+
+### Progress map and report
+
+Next to the badges, each run writes `progress.svg`, a map of the whole catalog, and
+`progress.html`, a report with the detail. This is the map for the same example reports:
+
+<img src="docs/images/progress-map.svg" alt="Progress map of the example reports: Vitest 2 of 5 done, Pester 2 of 4, pytest 2 of 6 with one item dropped; failed items are red squares with a cross.">
+
+<sub>Drawn by the action from the example reports in [tests/fixtures/junit](tests/fixtures/junit);
+a snapshot test keeps this file in step with the code.</sub>
+
+- **The map** has one row per area and one square per item: green when done, red with a cross
+  when a test failed (the cross tells them apart without colour), an outline when it is not done
+  yet, and struck through when dropped. It draws its own background, because an image in a
+  README follows the system's light or dark theme, not GitHub's. Its title says the result in
+  words for screen readers, and its description lists what is not done in each area.
+- **The report** is one page with no scripts and nothing loaded from elsewhere. For each item it
+  gives its result and its tests. Failures always show; when an item has more than five tests,
+  the ones that pass are folded under a summary such as "27 tests: 27 passed". A test links to
+  its file in the repository, at the commit of the run, when its classname is a path to a file
+  that exists (Vitest and Pester write the file's path; pytest writes a module name, so its tests
+  are shown without a link). Tags that match no item are listed at the end.
+
+### Publishing on GitHub Pages
+
+The action only writes files, so it needs no permissions. To publish them, this repository's CI
+has two more jobs that run only on pushes to `main`, after the checks pass
+([ADR 0006](docs/adr/0006-publish-the-report-from-a-gh-pages-branch.md)):
+
+1. **publish** (`contents: write`): downloads the files that the action wrote, commits them to a
+   `gh-pages` branch with plain git, which keeps a record of every publication, and uploads them
+   for Pages. It runs nothing from the repository or its dependencies.
+2. **deploy** (`pages: write`, `id-token: write`): deploys them with `actions/deploy-pages`. A
+   push made with the workflow's token does not start a Pages build by itself.
+
+The whole workflow is in [.github/workflows/ci.yml](.github/workflows/ci.yml). In the repository's
+settings, Pages takes its source from "GitHub Actions". The site has the badges at
+`<site>/badge.svg` and `<site>/badge-<area id>.svg`, the map and the report, which is also the
+front page.
 
 ## The catalog: progress.yml
 
@@ -268,11 +322,12 @@ flowchart LR
   C[metric JSON files] -.-> R
   R --> S[job summary]
   R --> D[SVG badges]
-  R -.-> P[progress map, report, on Pages]
+  R --> P[progress map and report]
+  P --> W[GitHub Pages, from the workflow]
   R -.-> H[history in the Pages branch]
 ```
 
-Solid lines exist today; dotted ones are planned. The code is in five parts:
+Solid lines exist today; dotted ones are planned. The code is in these parts:
 
 - `src/catalog/`: the catalog's rules, written once with [zod](https://zod.dev/)
   (`schema.ts`), and the reader (`parse.ts`), which parses the YAML with
@@ -290,6 +345,10 @@ Solid lines exist today; dotted ones are planned. The code is in five parts:
   its text, measured with the advance widths of DejaVu Sans, which `scripts/font-widths.ts` reads
   from the font file into `font.ts`; the text is escaped, and its colour, white or near-black,
   is chosen by WCAG contrast.
+- `src/report/`: the progress map (`map.ts`), drawn like the badges, and the HTML report
+  (`html.ts`). Every text in them is cleaned and escaped, and links to GitHub are built only from
+  checked parts (`links.ts`): the variables GitHub sets, and test file paths that are relative,
+  without `..`, and exist in the repository.
 - `src/main.ts`: the steps of a run, which talk to the runner only through a small `Runner`
   interface, so tests pass a fake one.
 - `src/index.ts`: connects that interface to the real runner with
@@ -311,6 +370,9 @@ Rollup bundles them, with their dependencies, into `dist/index.js`, which is wha
 - [0005](docs/adr/0005-draw-badges-by-hand-with-font-metrics.md): badges are drawn by hand as
   SVG, sized with widths read from a font file, with escaped text, accessible titles and colours
   chosen for contrast.
+- [0006](docs/adr/0006-publish-the-report-from-a-gh-pages-branch.md): the published report is
+  kept in a `gh-pages` branch, as a record, and deployed with the Pages actions, by two jobs with
+  only the permissions each needs.
 
 ## Quality
 
@@ -319,20 +381,22 @@ On every pull request and push to `main`, CI:
 - checks formatting (Prettier), lints with type-aware rules (typescript-eslint) and type checks;
 - runs the unit tests (Vitest), including one that fails if `schema/progress.schema.json` no
   longer matches the rules in the source, and snapshot tests that compare each badge with a
-  committed SVG (the examples at the top of this page are those files);
+  committed file (the example badges and the map on this page are those files), and the report
+  for the example reports and for hostile text;
 - rebuilds `dist/index.js` and `dist/licenses.txt` and fails if they differ from the committed
   ones;
 - runs the action itself from the checkout: on this repository's catalog with the report of its
   own tests, in strict mode; on the example reports from Vitest, Pester and pytest, checking the
   result worked out by hand; and on an invalid catalog, a missing one, a pattern with no reports
   and a misspelt tag in strict mode, checking that each fails, and that the examples get one
-  badge per area plus the overall one;
-- uploads the badges the action drew for this repository as the `badges` artifact of the run;
+  badge per area plus the overall one, the map and the report;
+- uploads what the action wrote for this repository as the `report` artifact of the run and, on
+  `main`, publishes it on GitHub Pages;
 - audits dependencies, and CodeQL analyses the source and the workflows.
 
-The only badges at the top are CI and the licence, because they are the only ones with a fixed
-address. This repository's own progress badges are drawn on every run, but they will only have
-an address to link once the action publishes them on GitHub Pages (next on the roadmap).
+The progress badge and the map at the top are this repository's own, drawn by the action in that
+CI run and published on GitHub Pages; nobody types the number. They change only when a push to
+`main` passes CI.
 
 ## Development
 
@@ -349,12 +413,13 @@ progress.yml                  this repository's own catalog
 src/catalog/                  catalog rules (zod) and reader (yaml)
 src/evidence/                 JUnit reader (sax) and the rule that decides what is done
 src/badges/                   SVG badges: text, colours, drawing; font.ts is generated
+src/report/                   progress map, HTML report, links and the words for each result
 src/main.ts, src/index.ts     the run, and its connection to the runner
 scripts/font-widths.ts        reads glyph widths from a TrueType font into src/badges/font.ts
 tests/                        Vitest tests
-tests/__snapshots__/          expected SVG of the edge cases (escaping, long labels)
+tests/__snapshots__/          expected output of the edge cases and of the example report
 tests/fixtures/junit/         example reports from real tools, their sources and generate.sh
-docs/images/badges/           expected SVG of the README examples (snapshot files)
+docs/images/                  expected SVG of the README examples (snapshot files)
 schema/progress.schema.json   generated JSON Schema (committed, do not edit)
 dist/index.js                 generated bundle (committed, do not edit)
 dist/licenses.txt             licences of the bundled packages (generated with the bundle)
@@ -364,8 +429,8 @@ docs/adr/                     decision records
 The example reports are regenerated with `tests/fixtures/junit/generate.sh`, which needs
 PowerShell 7 with Pester and Python 3 with pytest; CI uses the committed files.
 
-After changing `src/catalog/schema.ts` or how badges are drawn, run `pnpm test -u` to regenerate
-the JSON Schema and the SVG snapshots, and look at the changed files before committing: a
+After changing `src/catalog/schema.ts` or how the badges, the map or the report are drawn, run
+`pnpm test -u` to regenerate the JSON Schema and the snapshots, and look at the changed files before committing: a
 snapshot accepted without looking proves nothing. `pnpm font-widths` regenerates the width table;
 it needs DejaVu Sans installed (`fonts-dejavu-core` on Debian and Ubuntu).
 
@@ -387,13 +452,22 @@ from test names is escaped before it goes into the job summary. In the badges, c
 put on one line, stripped of characters that XML forbids and of invisible formatting characters
 (such as the one that draws text backwards), cut to 40 characters and escaped, and
 colours must be `#rgb` or `#rrggbb`, so a catalog cannot add markup or scripts to an SVG; tests
-parse the output of hostile titles to check it. To report a vulnerability, see
-[SECURITY.md](SECURITY.md).
+parse the output of hostile titles to check it. The map is drawn the same way. The HTML report
+cleans and escapes every text from the catalog and the reports, and its Content Security Policy
+allows no scripts, fonts or requests to other sites, so even a mistake in escaping could not run
+code in a reader's browser. Links in it are built only from values that GitHub sets and that
+match what GitHub would set, and from test file paths that are relative, have no `..` and exist
+in the repository; each part of a path is URL-encoded.
+
+In this repository's workflow, only the publish job can write to the repository, and it runs
+nothing from the repository or its dependencies; its token cannot push to `main`, which requires
+a pull request. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Limitations and roadmap
 
-Today it computes the progress, shows it in the job summary and draws the badges into a folder;
-it does not publish them yet. Known limits:
+Today it computes the progress, shows it in the job summary, and writes the badges, the map and
+the report into a folder; publishing them is up to the workflow, as this repository does. Known
+limits:
 
 - Reports are read as UTF-8. The example reports cover Vitest, Pester and pytest; examples from
   Playwright and Maven Surefire come with version 1.0. Surefire's retries (`flakyFailure`) are
@@ -405,7 +479,15 @@ it does not publish them yet. Known limits:
 - Badge widths are measured for Latin letters (up to U+017F). Other characters, such as CJK or
   emoji, count as one em each, so their box is wider than needed.
 - The action does not delete old badges: when an area is removed or renamed, its badge file stays
-  in the `output` folder until someone deletes it.
+  in the `output` folder until someone deletes it. (This repository's publish job replaces the
+  whole site each time, so its old badges do disappear.)
+- The report links to a test's file, not to the line: JUnit reports do not say where a test is.
+  Tests whose classname is not a file path, such as pytest's module names, get no link. The file
+  is looked for from the step's working directory, which should be the repository's root; a file
+  that exists there but is not committed (generated by the build) gets a link that leads nowhere.
+- The report shows the map with `<img src="progress.svg">`, and its Content Security Policy only
+  allows images from the same site. Opened from a downloaded artifact (`file://`), some browsers
+  block the map; the tables below it say the same.
 
 Planned, in order:
 
@@ -413,7 +495,7 @@ Planned, in order:
    editors.~~ Done.
 2. ~~Evidence: JUnit XML reports and the link between items and tests.~~ Done.
 3. ~~Badges: SVG with accessible text.~~ Done.
-4. Progress map and HTML report, published on GitHub Pages with the badges.
+4. ~~Progress map and HTML report, published on GitHub Pages with the badges.~~ Done.
 5. History in the Pages branch.
 6. Version 1.0: metric files, a catalog built from an OpenAPI specification, more examples and
    the Marketplace listing.

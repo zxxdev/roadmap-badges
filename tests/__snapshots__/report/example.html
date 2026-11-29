@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>junit-examples progress</title>
+<style>:root{--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--link:#0969da;--done:#1a7f37;--done-bg:#dafbe1;--failed:#cf222e;--failed-bg:#ffebe9;--pending:#59636e;--pending-bg:#eff2f5;--bar:#1a7f37}@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#f0f6fc;--muted:#9198a1;--line:#3d444d;--soft:#151b23;--link:#4493f8;--done:#3fb950;--done-bg:#12261e;--failed:#ff7b72;--failed-bg:#25171c;--pending:#9198a1;--pending-bg:#212830;--bar:#2ea043}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}main{max-width:1000px;margin:0 auto;padding:32px 16px}a{color:var(--link)}code{font:13px ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}h1{font-size:28px;margin:0 0 8px;overflow-wrap:anywhere}h2{font-size:20px;margin:40px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}.eyebrow{margin:0;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em}.lead{font-size:17px;margin:0 0 4px}.meta,.count,.why,.note,.file,.none,.empty,footer{color:var(--muted)}.meta{margin:0;font-size:14px}.count{font-size:14px;font-weight:400;margin-left:8px}.map{margin:24px 0 0;width:fit-content;max-width:100%}.map img{display:block;max-width:100%;height:auto}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2px}.num{text-align:right;font-variant-numeric:tabular-nums}.areas td.progress{white-space:nowrap;font-variant-numeric:tabular-nums}.bar{display:inline-block;vertical-align:middle;margin-right:8px;width:120px;height:8px;border-radius:4px;background:var(--pending-bg);overflow:hidden}.bar span{display:block;height:100%;background:var(--bar)}.items td:first-child{width:34%}.items td:nth-child(2){width:24%}.title,.why{display:block;overflow-wrap:anywhere}.why{font-size:13px;margin-top:4px}.pill,.test{display:inline-block;border-radius:999px;font-size:12px;font-weight:600;padding:1px 8px;white-space:nowrap}.pill.done,.test.passed{color:var(--done);background:var(--done-bg)}.pill.failed,.test.failed,.test.error{color:var(--failed);background:var(--failed-bg)}.pill.pending,.pill.dropped,.test.skipped,.test.missing{color:var(--pending);background:var(--pending-bg)}.pill.dropped{text-decoration:line-through}.tests,.orphans{margin:0;padding:0;list-style:none}.tests li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;margin:0 0 6px;overflow-wrap:anywhere}.tests .name,.tests .file,.tests .note{grid-column:2}details{margin-top:6px}summary{cursor:pointer;font-size:14px;padding:4px 0;color:var(--muted)}details .tests{margin-top:6px}.tests li:last-child{margin-bottom:0}.name{font-size:14px}.file{display:block;font-size:12px;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}a.file{color:var(--link)}.orphans li{margin:0 0 6px}footer{max-width:1000px;margin:0 auto;padding:24px 16px 48px;font-size:13px;border-top:1px solid var(--line)}@media (max-width:640px){.bar{width:64px}.items thead{display:none}.items,.items tbody{display:block}.items tr{display:grid;grid-template-columns:1fr auto;column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.items td{display:block;border:0;padding:0;width:auto}.items td:first-child,.items td:nth-child(2){width:auto}.items td:nth-child(3){grid-column:1/-1;margin-top:8px}}</style>
+</head>
+<body>
+<main>
+<header>
+<p class="eyebrow">Progress report</p>
+<h1>junit-examples</h1>
+<p class="lead"><strong>6 of 15 items done (40%)</strong>, and 1 dropped.</p>
+<p class="meta">From commit <a href="https://github.com/octo/demo/commit/0123456789abcdef0123456789abcdef01234567"><code>0123456</code></a> · <a href="https://github.com/octo/demo/actions/runs/42">workflow run</a> · 15 tests in the reports</p>
+</header>
+<figure class="map"><img src="progress.svg" alt="Progress map: one row per area and one square per item, coloured by its result. The tables below give the same information."></figure>
+<section aria-labelledby="areas">
+<h2 id="areas">Areas</h2>
+<div class="scroll"><table class="areas">
+<thead><tr><th scope="col">Area</th><th scope="col" class="num">Done</th><th scope="col" class="num">Items</th><th scope="col">Progress</th></tr></thead>
+<tbody><tr><th scope="row"><a href="#area-vitest">Vitest</a></th><td class="num">2</td><td class="num">5</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:40%"></span></span><span>40%</span></td></tr><tr><th scope="row"><a href="#area-pester">Pester</a></th><td class="num">2</td><td class="num">4</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:50%"></span></span><span>50%</span></td></tr><tr><th scope="row"><a href="#area-pytest">pytest</a></th><td class="num">2</td><td class="num">6</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:33%"></span></span><span>33%</span></td></tr></tbody>
+</table></div>
+</section>
+<section id="area-vitest" aria-labelledby="title-vitest">
+<h2 id="title-vitest">Vitest <span class="count">2 of 5 done · 40%</span></h2>
+<div class="scroll"><table class="items">
+<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Tests</th></tr></thead>
+<tbody>
+<tr id="item-vitest.get"><td><code>vitest.get</code><span class="title">Get one user</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">users &gt; gets one user @vitest.get</span> <span class="file">demo.sample.ts</span></li></ul></td></tr>
+<tr id="item-vitest.get-all"><td><code>vitest.get-all</code><span class="title">Get every user</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">users &gt; gets every user @vitest.get-all</span> <span class="file">demo.sample.ts</span></li></ul></td></tr>
+<tr id="item-vitest.list"><td><code>vitest.list</code><span class="title">List users</span></td><td><span class="pill failed">Failed</span></td><td><ul class="tests"><li><span class="test failed">Failed</span> <span class="name">users &gt; lists users in pages @vitest.list</span> <span class="file">demo.sample.ts</span></li><li><span class="test passed">Passed</span> <span class="name">users &gt; lists users @vitest.list</span> <span class="file">demo.sample.ts</span></li></ul></td></tr>
+<tr id="item-vitest.export"><td><code>vitest.export</code><span class="title">Export users</span></td><td><span class="pill pending">Skipped</span></td><td><ul class="tests"><li><span class="test skipped">Skipped</span> <span class="name">users &gt; exports users @vitest.export</span> <span class="file">demo.sample.ts</span></li></ul></td></tr>
+<tr id="item-vitest.import"><td><code>vitest.import</code><span class="title">Import users</span></td><td><span class="pill pending">No tests</span></td><td><span class="none">No test is tagged <code>@vitest.import</code>.</span></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="area-pester" aria-labelledby="title-pester">
+<h2 id="title-pester">Pester <span class="count">2 of 4 done · 50%</span></h2>
+<div class="scroll"><table class="items">
+<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Tests</th></tr></thead>
+<tbody>
+<tr id="item-pester.audit"><td><code>pester.audit</code><span class="title">Read the audit log</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">Audit.reads the audit log @pester.audit</span> <a class="file" href="https://github.com/octo/demo/blob/0123456789abcdef0123456789abcdef01234567/pester/Demo.Tests.ps1">pester/Demo.Tests.ps1</a></li></ul></td></tr>
+<tr id="item-pester.report"><td><code>pester.report</code><span class="title">Write the report</span></td><td><span class="pill failed">Failed</span></td><td><ul class="tests"><li><span class="test failed">Failed</span> <span class="name">Audit.writes the report @pester.report</span> <a class="file" href="https://github.com/octo/demo/blob/0123456789abcdef0123456789abcdef01234567/pester/Demo.Tests.ps1">pester/Demo.Tests.ps1</a></li></ul></td></tr>
+<tr id="item-pester.remote"><td><code>pester.remote</code><span class="title">Audit a remote computer</span></td><td><span class="pill pending">Skipped</span></td><td><ul class="tests"><li><span class="test skipped">Skipped</span> <span class="name">Audit.audits a remote computer @pester.remote</span> <a class="file" href="https://github.com/octo/demo/blob/0123456789abcdef0123456789abcdef01234567/pester/Demo.Tests.ps1">pester/Demo.Tests.ps1</a></li></ul></td></tr>
+<tr id="item-pester.inventory"><td><code>pester.inventory</code><span class="title">List the installed software</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">Inventory.lists the installed software</span> <a class="file" href="https://github.com/octo/demo/blob/0123456789abcdef0123456789abcdef01234567/pester/Demo.Tests.ps1">pester/Demo.Tests.ps1</a></li></ul></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="area-pytest" aria-labelledby="title-pytest">
+<h2 id="title-pytest">pytest <span class="count">2 of 6 done · 33%</span></h2>
+<div class="scroll"><table class="items">
+<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Tests</th></tr></thead>
+<tbody>
+<tr id="item-pytest.parse"><td><code>pytest.parse</code><span class="title">Parse numbers</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">test_parse</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
+<tr id="item-pytest.render"><td><code>pytest.render</code><span class="title">Render HTML</span></td><td><span class="pill failed">Failed</span></td><td><ul class="tests"><li><span class="test failed">Failed</span> <span class="name">test_render</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
+<tr id="item-pytest.network"><td><code>pytest.network</code><span class="title">Call the network</span></td><td><span class="pill pending">Skipped</span></td><td><ul class="tests"><li><span class="test skipped">Skipped</span> <span class="name">test_network</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
+<tr id="item-pytest.param"><td><code>pytest.param</code><span class="title">Check parameters</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">test_param[@pytest.param]</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
+<tr id="item-pytest.setup"><td><code>pytest.setup</code><span class="title">Set up the database</span></td><td><span class="pill failed">Failed</span></td><td><ul class="tests"><li><span class="test error">Error</span> <span class="name">test_setup</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
+<tr id="item-pytest.removed"><td><code>pytest.removed</code><span class="title">A test that was deleted</span></td><td><span class="pill pending">Test missing</span></td><td><ul class="tests"><li><span class="test missing">Not found</span> <span class="name">test_removed</span></li></ul></td></tr>
+<tr id="item-pytest.legacy"><td><code>pytest.legacy</code><span class="title">Legacy parser</span></td><td><span class="pill dropped">Dropped</span><span class="why">Replaced by pytest.parse</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">test_parse</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
+</tbody>
+</table></div>
+</section>
+<section aria-labelledby="orphans">
+<h2 id="orphans">Tags that match no item</h2>
+<p>These tests carry a tag that is not an item id in the catalog. It is usually a misspelt id.</p>
+<ul class="orphans"><li><code>@vitest.gte</code> in <span class="name">users &gt; has a typo in its tag @vitest.gte</span></li></ul>
+</section>
+</main>
+<footer>Made with <a href="https://github.com/zxxdev/roadmap-badges">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass.</footer>
+</body>
+</html>

@@ -4,12 +4,14 @@ import { DEFAULT_CATALOG, run, tableCell, type FileLocation, type Runner } from 
 /**
  * A runner that records what the action did, with the given inputs and files.
  * findFiles answers from `globs` (pattern to files), or finds a file whose
- * path is exactly the pattern.
+ * path is exactly the pattern. isFile is true for the given files, and getEnv
+ * reads from `env`.
  */
 function fakeRunner(
   inputs: Record<string, string>,
   files: Record<string, string> = {},
   globs: Record<string, string[]> = {},
+  env: Record<string, string> = {},
 ) {
   const done = {
     logs: [] as string[],
@@ -34,9 +36,11 @@ function fakeRunner(
     },
     readFile: (path) => files[path],
     findFiles: (pattern) => globs[pattern] ?? (pattern in files ? [pattern] : []),
+    isFile: (path) => path in files,
     writeFile: (path, text) => {
       done.written[path] = text;
     },
+    getEnv: (name) => env[name],
     setFailed: (message) => {
       done.failed = message;
     },
@@ -95,7 +99,7 @@ describe("run @catalog.read", () => {
       "roadmap-badges: read docs/progress.yml for demo: 2 areas, 2 items and 1 dropped.",
       "roadmap-badges: read 1 test from 1 report.",
       "roadmap-badges: 2 of 2 items done (100%).",
-      "roadmap-badges: wrote 3 badges to roadmap-badges/.",
+      "roadmap-badges: wrote 3 badges, progress.svg and progress.html to roadmap-badges/.",
     ]);
     expect(done.outputs).toEqual({
       areas: "2",
@@ -183,11 +187,15 @@ describe("run writes the badges @outputs.badges", () => {
       "roadmap-badges/badge.svg",
       "roadmap-badges/badge-api.svg",
       "roadmap-badges/badge-docs.svg",
+      "roadmap-badges/progress.svg",
+      "roadmap-badges/progress.html",
     ]);
     expect(done.written["roadmap-badges/badge-api.svg"]).toContain(
       'aria-label="API | v2: 100% (1 of 1 item done)"',
     );
-    expect(done.summary).toContain("3 badges written to `roadmap-badges/`.");
+    expect(done.summary).toContain(
+      "3 badges, the progress map (`progress.svg`) and the report (`progress.html`) written to `roadmap-badges/`.",
+    );
   });
 
   it("writes them to the folder in the output input", async () => {
@@ -233,6 +241,71 @@ describe("run writes the badges @outputs.badges", () => {
     await run(runner);
     expect(done.failed).toBeDefined();
     expect(done.written).toEqual({});
+  });
+});
+
+const GITHUB_ENV = {
+  GITHUB_SERVER_URL: "https://github.com",
+  GITHUB_REPOSITORY: "octo/demo",
+  GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
+  GITHUB_RUN_ID: "42",
+};
+
+describe("run writes the map @outputs.map", () => {
+  it("writes progress.svg with every area of the catalog", async () => {
+    const { runner, done } = fakeRunner(
+      { reports: "junit.xml", output: "site" },
+      { "progress.yml": CATALOG, "junit.xml": PASSING },
+    );
+    await run(runner);
+    const map = done.written["site/progress.svg"] ?? "";
+    expect(map).toContain('aria-label="demo progress map: 2 of 2 items done (100%)"');
+    expect(map).toContain("API | v2");
+    expect(map).toContain(">Docs</text>");
+  });
+});
+
+describe("run writes the report @outputs.report", () => {
+  it("links the commit, the run and a test's file when it is in the repository", async () => {
+    const { runner, done } = fakeRunner(
+      { reports: "junit.xml" },
+      { "progress.yml": CATALOG, "junit.xml": PASSING, "tests/api.test.ts": "" },
+      {},
+      GITHUB_ENV,
+    );
+    await run(runner);
+    const html = done.written["roadmap-badges/progress.html"] ?? "";
+    expect(html).toContain(
+      'href="https://github.com/octo/demo/commit/0123456789abcdef0123456789abcdef01234567"',
+    );
+    expect(html).toContain('href="https://github.com/octo/demo/actions/runs/42"');
+    expect(html).toContain(
+      'href="https://github.com/octo/demo/blob/0123456789abcdef0123456789abcdef01234567/tests/api.test.ts"',
+    );
+  });
+
+  it("names a test's file without a link when it is not in the repository", async () => {
+    const { runner, done } = fakeRunner(
+      { reports: "junit.xml" },
+      { "progress.yml": CATALOG, "junit.xml": PASSING },
+      {},
+      GITHUB_ENV,
+    );
+    await run(runner);
+    const html = done.written["roadmap-badges/progress.html"] ?? "";
+    expect(html).toContain('<span class="file">tests/api.test.ts</span>');
+    expect(html).not.toContain("/blob/");
+  });
+
+  it("has no links outside a workflow", async () => {
+    const { runner, done } = fakeRunner(
+      { reports: "junit.xml" },
+      { "progress.yml": CATALOG, "junit.xml": PASSING, "tests/api.test.ts": "" },
+    );
+    await run(runner);
+    const html = done.written["roadmap-badges/progress.html"] ?? "";
+    expect(html).not.toContain("https://github.com/octo");
+    expect(html).toContain("1 test in the reports");
   });
 });
 

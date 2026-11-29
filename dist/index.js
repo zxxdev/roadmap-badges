@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync, globSync, statSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, statSync, globSync, readFileSync } from 'node:fs';
 import { posix, normalize, dirname, basename } from 'node:path';
 import * as os from 'os';
 import os__default, { EOL } from 'os';
@@ -35408,16 +35408,16 @@ const id = (what) => string$1()
     .max(64, { error: "must be at most 64 characters" })
     .regex(ID_PATTERN, { error: ID_RULE })
     .meta({ description: `${what} Lowercase letters and digits joined by "." or "-".` });
-const text = (description) => string$1().trim().min(1, { error: "must not be empty" }).meta({ description });
-const dropped = text("Why the item was dropped. A dropped item leaves the total but stays in the report with this reason.");
+const text$1 = (description) => string$1().trim().min(1, { error: "must not be empty" }).meta({ description });
+const dropped = text$1("Why the item was dropped. A dropped item leaves the total but stays in the report with this reason.");
 const testSelector = strictObject({
-    name: text("The test's name, exactly as it appears in the JUnit report."),
-    classname: text("The test's classname in the JUnit report, when the name alone is ambiguous.").optional(),
+    name: text$1("The test's name, exactly as it appears in the JUnit report."),
+    classname: text$1("The test's classname in the JUnit report, when the name alone is ambiguous.").optional(),
 })
     .meta({ description: "One test that proves the item." });
 const junitItem = strictObject({
     id: id("Unique id of the item; tests link to it with @<id> in their name."),
-    title: text("What the item is, in a few words."),
+    title: text$1("What the item is, in a few words."),
     evidence: literal("junit")
         .meta({ description: "Done when all its tests are in the JUnit reports and pass." }),
     tests: array(testSelector)
@@ -35431,7 +35431,7 @@ const junitItem = strictObject({
     .meta({ title: "Item proved by tests" });
 const manualItem = strictObject({
     id: id("Unique id of the item."),
-    title: text("What the item is, in a few words."),
+    title: text$1("What the item is, in a few words."),
     evidence: literal("manual").meta({
         description: "Decided by the done flag. Use it only for what no test can check.",
     }),
@@ -35444,7 +35444,7 @@ const EVIDENCE_TYPES = ["junit", "manual"];
 const item = discriminatedUnion("evidence", [junitItem, manualItem]);
 const area = strictObject({
     id: id("Unique id of the area; it names the area's badge file."),
-    title: text("The area's name, shown on its badge and in the report."),
+    title: text$1("The area's name, shown on its badge and in the report."),
     items: array(item).meta({ description: "What the area sets out to do." }),
 })
     .meta({ description: "A group of items with its own badge." });
@@ -35491,7 +35491,7 @@ const badges = strictObject({
 })
     .meta({ description: "How the badges look." });
 const catalogSchema = strictObject({
-    project: text("The project's name, shown in the report."),
+    project: text$1("The project's name, shown in the report."),
     badges: badges.optional(),
     areas: array(area)
         .min(1, { error: "needs at least one area" })
@@ -35616,7 +35616,7 @@ const RADIUS = 3;
 /** Where the text sits: the baseline of an 11 px font, centred in 20 px. */
 const BASELINE = 14;
 /** Verdana first, as most badges use; the widths come from DejaVu Sans, its common stand-in. */
-const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
+const FONT_FAMILY$1 = "Verdana,DejaVu Sans,sans-serif";
 /**
  * The badge as an SVG document. Every piece of text is cleaned and escaped,
  * and the colour is checked, so nothing from the catalog can add markup.
@@ -35635,7 +35635,7 @@ function renderBadge(badge) {
     const labelWidth = Math.round(labelText) + 2 * PADDING;
     const messageWidth = Math.round(messageText) + 2 * PADDING;
     const width = labelWidth + messageWidth;
-    const text = (content, x, length, fill) => `    <text x="${num(x)}" y="${String(BASELINE)}" fill="${fill}" textLength="${num(length)}">` +
+    const text = (content, x, length, fill) => `    <text x="${num$1(x)}" y="${String(BASELINE)}" fill="${fill}" textLength="${num$1(length)}">` +
         `${escapeXml(content)}</text>`;
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" ` +
@@ -35648,7 +35648,7 @@ function renderBadge(badge) {
         `  <rect x="${String(labelWidth - RADIUS)}" width="${String(messageWidth + RADIUS)}" height="${String(HEIGHT)}" rx="${String(RADIUS)}" fill="${color}"/>`,
         `  <rect width="${String(labelWidth)}" height="${String(HEIGHT)}" rx="${String(RADIUS)}" fill="${LABEL_COLOR}"/>`,
         `  <rect x="${String(labelWidth - RADIUS)}" width="${String(RADIUS)}" height="${String(HEIGHT)}" fill="${LABEL_COLOR}"/>`,
-        `  <g font-family="${FONT_FAMILY}" font-size="${String(FONT_SIZE)}" text-anchor="middle">`,
+        `  <g font-family="${FONT_FAMILY$1}" font-size="${String(FONT_SIZE)}" text-anchor="middle">`,
         text(label, labelWidth / 2, labelText, textColorFor(LABEL_COLOR)),
         text(message, labelWidth + messageWidth / 2, messageText, textColorFor(color)),
         "  </g>",
@@ -35664,7 +35664,7 @@ function checkedColor(color) {
     return color.toLowerCase();
 }
 /** A coordinate with at most one decimal: "57" or "57.3". */
-function num(value) {
+function num$1(value) {
     return String(Math.round(value * 10) / 10);
 }
 
@@ -44962,11 +44962,607 @@ function notJUnit(root) {
 }
 
 /**
+ * Links from the HTML report to the repository on GitHub: the commit the run
+ * was for, the run itself, and the file of each test.
+ *
+ * Every part of a link comes from the environment that GitHub sets or from a
+ * test report, so each one is checked before it goes into a URL. A link that
+ * cannot be made safely is left out, not guessed.
+ */
+const SERVER_URL = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/;
+const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const RUN_ID = /^[0-9]+$/;
+/**
+ * The source from GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_SHA and
+ * GITHUB_RUN_ID. Undefined outside a workflow, or if any of the first three is
+ * missing or not what GitHub would set: then the report has no links.
+ */
+function sourceFromEnv(getEnv) {
+    const serverUrl = getEnv("GITHUB_SERVER_URL")?.replace(/\/+$/, "") ?? "";
+    const repository = getEnv("GITHUB_REPOSITORY") ?? "";
+    const sha = getEnv("GITHUB_SHA") ?? "";
+    const runId = getEnv("GITHUB_RUN_ID");
+    if (!SERVER_URL.test(serverUrl) || !REPOSITORY.test(repository) || !SHA.test(sha)) {
+        return undefined;
+    }
+    // "." and ".." match the pattern but are not repository names.
+    if (repository.split("/").some((part) => part === "." || part === ".."))
+        return undefined;
+    return {
+        serverUrl,
+        repository,
+        sha,
+        runId: runId !== undefined && RUN_ID.test(runId) ? runId : undefined,
+    };
+}
+function repositoryUrl(source) {
+    return `${source.serverUrl}/${source.repository}`;
+}
+function commitUrl(source) {
+    return `${repositoryUrl(source)}/commit/${source.sha}`;
+}
+function runUrl(source) {
+    return source.runId === undefined
+        ? undefined
+        : `${repositoryUrl(source)}/actions/runs/${source.runId}`;
+}
+/**
+ * The path of a test's file, if its classname is one: Vitest and Pester write
+ * the test file's path, relative to where they ran, as the classname. Only a
+ * plain relative path counts: forward slashes, no empty, "." or ".." parts, no
+ * drive letter and no control characters. Whether the file exists is checked
+ * by the caller, because a classname such as "tests.test_demo" (pytest) looks
+ * like a file name too.
+ */
+function relativeFilePath(classname) {
+    if (classname === "" || classname.length > 500)
+        return undefined;
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point
+    if (/[\\\u{0}-\u{1F}\u{7F}]/u.test(classname) || /^[A-Za-z]:/.test(classname))
+        return undefined;
+    const parts = classname.split("/");
+    if (parts.some((part) => part === "" || part === "." || part === ".."))
+        return undefined;
+    return classname;
+}
+/** A link to a file at the run's commit, with each part of the path encoded. */
+function fileUrl(source, path) {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    return `${repositoryUrl(source)}/blob/${source.sha}/${encoded}`;
+}
+
+/** A short name for each item result. */
+const STATUS_LABELS = {
+    done: "Done",
+    failed: "Failed",
+    "missing-tests": "Test missing",
+    skipped: "Skipped",
+    "no-tests": "No tests",
+    "not-done": "Not done",
+    dropped: "Dropped",
+};
+/** A short name for each test result. */
+const TEST_STATUS_LABELS = {
+    passed: "Passed",
+    failed: "Failed",
+    error: "Error",
+    skipped: "Skipped",
+};
+function mapGroup(status) {
+    switch (status) {
+        case "done":
+        case "failed":
+        case "dropped":
+            return status;
+        case "missing-tests":
+        case "skipped":
+        case "no-tests":
+        case "not-done":
+            return "pending";
+    }
+}
+/** Why an item is not done, in a few words; empty when it is done or dropped. */
+function why(item) {
+    const names = (tests) => {
+        const [first, ...rest] = tests;
+        if (first === undefined)
+            return "";
+        return `"${shorten(first.name)}"${rest.length > 0 ? ` and ${String(rest.length)} more` : ""}`;
+    };
+    switch (item.status) {
+        case "failed":
+            return `failed: ${names(item.tests.filter((test) => test.status === "failed" || test.status === "error"))}`;
+        case "missing-tests":
+            return `not in any report: ${names(item.missing)}`;
+        case "skipped":
+            return `skipped: ${names(item.tests.filter((test) => test.status === "skipped"))}`;
+        case "no-tests":
+            return `no test is tagged @${item.id}`;
+        case "not-done":
+            return "marked as not done";
+        case "done":
+        case "dropped":
+            return "";
+    }
+}
+/** The text on one line, cut to `max` characters with "…". */
+function shorten(text, max = 80) {
+    const line = text.replace(/\s+/g, " ").trim();
+    return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+function plural(count, word) {
+    return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * The progress map (progress.svg): one row per area and one cell per item,
+ * coloured by its result, so the whole catalog fits in one picture. Drawn by
+ * hand like the badges, with the same text measuring and escaping.
+ *
+ * The colours are CSS classes with a dark variant under prefers-color-scheme,
+ * so the map reads on a light and on a dark page. A failure is told apart by a
+ * cross as well as by its colour, so it does not depend on seeing red.
+ */
+/** The map's file name inside the output folder. */
+const MAP_FILE = "progress.svg";
+/** At most this many cells side by side; an area with more wraps onto more lines. */
+const MAX_COLUMNS = 20;
+/** Longest area title, in characters. */
+const MAX_TITLE = 32;
+const PAD = 16;
+const CELL = 14;
+const GAP = 4;
+const STEP = CELL + GAP;
+/** Space between the title column, the cells and the counts. */
+const COLUMN_GAP = 12;
+const ROW_GAP = 8;
+const TITLE_SIZE = 15;
+const TEXT_SIZE = 13;
+const LEGEND_SIZE = 12;
+/** Semibold text is wider than the regular widths in the table: measure it with room to spare. */
+const SEMIBOLD = 1.08;
+const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
+/** The legend, in this order. */
+const LEGEND = [
+    { group: "done", label: "Done" },
+    { group: "failed", label: "Failed" },
+    { group: "pending", label: "Not done yet" },
+    { group: "dropped", label: "Dropped" },
+];
+/**
+ * Light colours first, dark under the media query. The map draws its own
+ * background, a card like the badges, because an image in a README follows the
+ * system's theme, not GitHub's: text on a transparent map could end up dark on
+ * dark. Text colours are GitHub's own; the cell colours have at least 3:1
+ * contrast with the background in both themes (WCAG's minimum for graphics),
+ * which tests/report.test.ts checks.
+ */
+const MAP_COLORS = {
+    light: {
+        page: "#ffffff",
+        border: "#d1d9e0",
+        text: "#1f2328",
+        muted: "#59636e",
+        done: "#1a7f37",
+        failed: "#cf222e",
+        pending: "#818b98",
+        dropped: "#818b98",
+        mark: "#ffffff",
+    },
+    dark: {
+        page: "#0d1117",
+        border: "#3d444d",
+        text: "#f0f6fc",
+        muted: "#9198a1",
+        done: "#2ea043",
+        failed: "#f85149",
+        pending: "#656c76",
+        dropped: "#656c76",
+        mark: "#0d1117",
+    },
+};
+function rules(colors) {
+    return (`.bg{fill:${colors.page};stroke:${colors.border}}` +
+        `.t{fill:${colors.text}}.m{fill:${colors.muted}}` +
+        `.done{fill:${colors.done}}.failed{fill:${colors.failed}}` +
+        `.pending{fill:none;stroke:${colors.pending};stroke-width:1.5}` +
+        `.dropped,.strike{fill:none;stroke:${colors.dropped};stroke-width:1.5;stroke-linecap:round}` +
+        `.x{stroke:${colors.mark};stroke-width:2;stroke-linecap:round}`);
+}
+function renderMap(catalog, result) {
+    const project = cleanText(catalog.project, 60);
+    const summary = progressWords(result);
+    const titles = result.areas.map((area) => cleanText(area.title, MAX_TITLE) || area.id);
+    const counts = result.areas.map(countText);
+    const titleColumn = Math.ceil(Math.max(0, ...titles.map((t) => textWidth(t, TEXT_SIZE))));
+    const countColumn = Math.ceil(Math.max(0, ...counts.map((c) => textWidth(c, TEXT_SIZE))));
+    const widest = Math.max(1, ...result.areas.map((area) => area.items.length));
+    const columns = Math.min(MAX_COLUMNS, widest);
+    const cellsX = PAD + titleColumn + COLUMN_GAP;
+    const cellsWidth = columns * STEP - GAP;
+    const countsRight = cellsX + cellsWidth + COLUMN_GAP + countColumn;
+    const heading = `${project} · ${summary}`;
+    const headingWidth = PAD + textWidth(heading, TITLE_SIZE) * SEMIBOLD + PAD;
+    const body = [];
+    let y = PAD + TITLE_SIZE + 14;
+    result.areas.forEach((area, index) => {
+        const lines = Math.max(1, Math.ceil(area.items.length / columns));
+        const middle = y + CELL / 2;
+        const baseline = middle + TEXT_SIZE * 0.35;
+        body.push(text(titles[index] ?? "", PAD, baseline, "t", TEXT_SIZE), text(counts[index] ?? "", countsRight, baseline, "m", TEXT_SIZE, "end"));
+        if (area.items.length === 0) {
+            body.push(text("no items", cellsX, baseline, "m", TEXT_SIZE));
+        }
+        area.items.forEach((item, at) => {
+            const x = cellsX + (at % columns) * STEP;
+            const top = y + Math.floor(at / columns) * STEP;
+            body.push(cell(item, x, top));
+        });
+        y += lines * STEP - GAP + ROW_GAP;
+    });
+    y += 4;
+    const legend = [];
+    let x = PAD;
+    for (const { group, label } of LEGEND) {
+        const baseline = y + CELL / 2 + LEGEND_SIZE * 0.35;
+        legend.push(shape(group, x, y), text(label, x + CELL + 6, baseline, "m", LEGEND_SIZE));
+        x += CELL + 6 + Math.ceil(textWidth(label, LEGEND_SIZE)) + 16;
+    }
+    const legendWidth = x - 16 + PAD;
+    const width = Math.ceil(Math.max(countsRight + PAD, headingWidth, legendWidth));
+    const height = y + CELL + PAD;
+    const label = escapeXml(`${project} progress map: ${summary}`);
+    return [
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" ` +
+            `viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${label}">`,
+        `  <title>${label}</title>`,
+        `  <desc>${escapeXml(description(result))}</desc>`,
+        "  <style>",
+        `    ${rules(MAP_COLORS.light)}`,
+        `    @media (prefers-color-scheme:dark){${rules(MAP_COLORS.dark)}}`,
+        "  </style>",
+        `  <rect class="bg" x="0.5" y="0.5" width="${String(width - 1)}" height="${String(height - 1)}" rx="6"/>`,
+        `  <g font-family="${FONT_FAMILY}">`,
+        `    <text x="${String(PAD)}" y="${String(PAD + TITLE_SIZE - 2)}" font-size="${String(TITLE_SIZE)}">` +
+            `<tspan class="t" font-weight="600">${escapeXml(project)}</tspan>` +
+            `<tspan class="m"> · ${escapeXml(summary)}</tspan></text>`,
+        ...body.map((line) => `    ${line}`),
+        ...legend.map((line) => `    ${line}`),
+        "  </g>",
+        "</svg>",
+        "",
+    ].join("\n");
+}
+/** "6 of 15 items done (40%)", or "no items to count". */
+function progressWords({ done, total, percent }) {
+    if (percent === null)
+        return "no items to count";
+    return `${String(done)} of ${plural(total, "item")} done (${String(percent)}%)`;
+}
+/** "2/5 · 40%", or "–" for an area with nothing to count. */
+function countText(area) {
+    if (area.percent === null)
+        return "–";
+    return `${String(area.done)}/${String(area.total)} · ${String(area.percent)}%`;
+}
+/** What the map shows, in words, for screen readers: each area and what is not done. */
+function description(result) {
+    return result.areas
+        .map((area) => {
+        const title = cleanText(area.title, MAX_TITLE) || area.id;
+        const open = area.items
+            .filter((item) => item.status !== "done" && item.status !== "dropped")
+            .map((item) => item.id);
+        const rest = open.length > 0 ? ` Not done: ${open.join(", ")}.` : "";
+        return `${title}: ${progressWords(area)}.${rest}`;
+    })
+        .join(" ");
+}
+function cell(item, x, y) {
+    const group = mapGroup(item.status);
+    const tip = escapeXml(`${item.id}: ${cleanText(item.title, 100)} (${STATUS_LABELS[item.status]})`);
+    return `<g><title>${tip}</title>${shape(group, x, y)}</g>`;
+}
+/** One cell's drawing. Outlined cells are drawn inside their box, so all four look the same size. */
+function shape(group, x, y) {
+    const box = (inset, cls) => `<rect class="${cls}" x="${num(x + inset)}" y="${num(y + inset)}" ` +
+        `width="${num(CELL - 2 * inset)}" height="${num(CELL - 2 * inset)}" rx="2"/>`;
+    switch (group) {
+        case "done":
+            return box(0, "done");
+        case "failed": {
+            const a = 3.5;
+            const b = CELL - 3.5;
+            return (box(0, "failed") +
+                `<path class="x" d="M${num(x + a)} ${num(y + a)}L${num(x + b)} ${num(y + b)}` +
+                `M${num(x + b)} ${num(y + a)}L${num(x + a)} ${num(y + b)}"/>`);
+        }
+        case "pending":
+            return box(0.75, "pending");
+        // Outlined and struck through, like the "Dropped" label in the report.
+        case "dropped":
+            return (box(0.75, "dropped") +
+                `<path class="strike" d="M${num(x + 3.5)} ${num(y + CELL / 2)}H${num(x + CELL - 3.5)}"/>`);
+    }
+}
+function text(content, x, y, cls, size, anchor) {
+    const end = anchor === undefined ? "" : ` text-anchor="${anchor}"`;
+    return (`<text class="${cls}" x="${num(x)}" y="${num(y)}" font-size="${String(size)}"${end}>` +
+        `${escapeXml(content)}</text>`);
+}
+function num(value) {
+    return String(Math.round(value * 10) / 10);
+}
+
+/**
+ * The HTML report (progress.html): every item of the catalog with its result,
+ * why it is not done, and the tests that prove it, each linked to its file.
+ *
+ * It is one self-contained page: the styles are inline and it loads nothing
+ * but the progress map next to it. Everything in it that comes from the
+ * catalog or the test reports is untrusted, so all of it is cleaned and
+ * escaped, links are only built from checked parts (links.ts), and a Content
+ * Security Policy forbids scripts, so even a mistake in escaping could not
+ * run code in the reader's browser.
+ */
+/** The report's file name inside the output folder. */
+const REPORT_FILE = "progress.html";
+/** Where people can find the action that wrote the report. */
+const HOME = "https://github.com/zxxdev/roadmap-badges";
+/**
+ * No scripts, no fonts, no requests to other sites: only the inline styles and
+ * images from the same folder. "base-uri" and "form-action" close the two
+ * holes that "default-src" does not cover.
+ */
+const CONTENT_SECURITY_POLICY = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+/** Text from the catalog or a report, ready for the page: cleaned, cut and escaped. */
+function h(text, max = 300) {
+    return escapeXml(cleanText(text, max));
+}
+function renderReport(catalog, result, options) {
+    const project = h(catalog.project, 100);
+    const dropped = result.areas.reduce((sum, area) => sum + area.dropped, 0);
+    const { source } = options;
+    const meta = [];
+    if (source !== undefined) {
+        meta.push(`From commit <a href="${escapeXml(commitUrl(source))}"><code>${source.sha.slice(0, 7)}</code></a>`);
+        const run = runUrl(source);
+        if (run !== undefined)
+            meta.push(`<a href="${escapeXml(run)}">workflow run</a>`);
+    }
+    meta.push(`${plural(result.tests.length, "test")} in the reports`);
+    const lead = `<strong>${escapeXml(progressWords(result))}</strong>` +
+        (dropped > 0 ? `, and ${String(dropped)} dropped` : "") +
+        ".";
+    return [
+        "<!doctype html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
+        '<meta name="referrer" content="no-referrer">',
+        '<meta name="color-scheme" content="light dark">',
+        `<title>${project} progress</title>`,
+        `<style>${STYLE}</style>`,
+        "</head>",
+        "<body>",
+        "<main>",
+        "<header>",
+        '<p class="eyebrow">Progress report</p>',
+        `<h1>${project}</h1>`,
+        `<p class="lead">${lead}</p>`,
+        `<p class="meta">${meta.join(" · ")}</p>`,
+        "</header>",
+        `<figure class="map"><img src="${MAP_FILE}" alt="Progress map: one row per area and one square per item, coloured by its result. The tables below give the same information."></figure>`,
+        areasTable(result),
+        ...result.areas.map((area) => areaSection(area, options)),
+        orphansSection(result),
+        "</main>",
+        `<footer>Made with <a href="${HOME}">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass.</footer>`,
+        "</body>",
+        "</html>",
+        "",
+    ]
+        .filter((line) => line !== "")
+        .join("\n")
+        .concat("\n");
+}
+function areasTable(result) {
+    const rows = result.areas.map((area) => {
+        const percent = area.percent === null ? "–" : `${String(area.percent)}%`;
+        const bar = area.percent === null
+            ? ""
+            : `<span class="bar" aria-hidden="true"><span style="width:${String(area.percent)}%"></span></span>`;
+        return (`<tr><th scope="row"><a href="#area-${area.id}">${h(area.title, 100)}</a></th>` +
+            `<td class="num">${String(area.done)}</td><td class="num">${String(area.total)}</td>` +
+            `<td class="progress">${bar}<span>${percent}</span></td></tr>`);
+    });
+    return [
+        '<section aria-labelledby="areas">',
+        '<h2 id="areas">Areas</h2>',
+        '<div class="scroll"><table class="areas">',
+        '<thead><tr><th scope="col">Area</th><th scope="col" class="num">Done</th><th scope="col" class="num">Items</th><th scope="col">Progress</th></tr></thead>',
+        `<tbody>${rows.join("")}</tbody>`,
+        "</table></div>",
+        "</section>",
+    ].join("\n");
+}
+function areaSection(area, options) {
+    const count = area.percent === null
+        ? "no items to count"
+        : `${String(area.done)} of ${String(area.total)} done · ${String(area.percent)}%`;
+    const rows = area.items.map((item) => itemRow(item, options));
+    return [
+        `<section id="area-${area.id}" aria-labelledby="title-${area.id}">`,
+        `<h2 id="title-${area.id}">${h(area.title, 100)} <span class="count">${count}</span></h2>`,
+        rows.length === 0
+            ? '<p class="empty">This area has no items yet.</p>'
+            : [
+                '<div class="scroll"><table class="items">',
+                '<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Tests</th></tr></thead>',
+                `<tbody>\n${rows.join("\n")}\n</tbody>`,
+                "</table></div>",
+            ].join("\n"),
+        "</section>",
+    ].join("\n");
+}
+function itemRow(item, options) {
+    const group = mapGroup(item.status);
+    // Only what the tests column does not already say: why it was dropped, or
+    // that it is marked as not done by hand.
+    const reason = item.status === "dropped" ? (item.dropped ?? "") : item.status === "not-done" ? why(item) : "";
+    return (`<tr id="item-${item.id}">` +
+        `<td><code>${item.id}</code><span class="title">${h(item.title)}</span></td>` +
+        `<td><span class="pill ${group}">${STATUS_LABELS[item.status]}</span>` +
+        (reason === "" ? "" : `<span class="why">${h(reason)}</span>`) +
+        "</td>" +
+        `<td>${testsCell(item, options)}</td></tr>`);
+}
+/** With more tests than this, the ones that pass or are skipped are folded away. */
+const FOLD_AFTER = 5;
+/**
+ * The item's tests. Failures and tests not found always show, first; when
+ * there are many tests, the rest are folded under a summary of what the fold
+ * holds, such as "27 tests: 27 passed", or "29 more: 28 passed, 1 skipped"
+ * below the failures, so an item with dozens of passing tests does not take a
+ * whole screen.
+ */
+function testsCell(item, options) {
+    if (item.evidence === "manual") {
+        return '<span class="none">Decided by hand in the catalog.</span>';
+    }
+    const failing = item.tests.filter((test) => test.status === "failed" || test.status === "error");
+    const others = item.tests.filter((test) => test.status === "passed" || test.status === "skipped");
+    const shown = [
+        ...failing.map((test) => testLine(test, options)),
+        ...item.missing.map((selector) => `<li><span class="test missing">Not found</span> <span class="name">${h(selector.name)}</span></li>`),
+    ];
+    const rest = others.map((test) => testLine(test, options));
+    const count = shown.length + rest.length;
+    if (count === 0) {
+        return `<span class="none">No test is tagged <code>@${item.id}</code>.</span>`;
+    }
+    if (count <= FOLD_AFTER || rest.length === 0)
+        return list([...shown, ...rest]);
+    // The summary counts only what the fold holds; the failures are above it.
+    const parts = [countOf(others, "passed", "passed"), countOf(others, "skipped", "skipped")];
+    const what = shown.length > 0 ? `${String(rest.length)} more` : plural(rest.length, "test");
+    return ((shown.length > 0 ? list(shown) : "") +
+        `<details><summary>${what}: ${parts.filter((part) => part !== "").join(", ")}</summary>` +
+        `${list(rest)}</details>`);
+}
+function list(lines) {
+    return `<ul class="tests">${lines.join("")}</ul>`;
+}
+function countOf(tests, status, word) {
+    const n = tests.filter((test) => test.status === status).length;
+    return n > 0 ? `${String(n)} ${word}` : "";
+}
+function testLine(test, options) {
+    const notes = [];
+    if (test.flaky)
+        notes.push("passed after a retry");
+    if (test.runs > 1)
+        notes.push(`ran ${String(test.runs)} times`);
+    const note = notes.length > 0 ? ` <span class="note">(${notes.join(", ")})</span>` : "";
+    return (`<li><span class="test ${test.status}">${TEST_STATUS_LABELS[test.status]}</span> ` +
+        `<span class="name">${h(test.name)}</span>${note}` +
+        `${fileLink(test.classname, options)}</li>`);
+}
+/** The test's file as a link when its classname is a file in the repository; else the classname as text. */
+function fileLink(classname, { source, isFile }) {
+    if (classname === "")
+        return "";
+    const path = relativeFilePath(classname);
+    if (source !== undefined && path !== undefined && isFile(path)) {
+        return ` <a class="file" href="${escapeXml(fileUrl(source, path))}">${h(path, 200)}</a>`;
+    }
+    return ` <span class="file">${h(classname, 200)}</span>`;
+}
+function orphansSection(result) {
+    if (result.orphans.length === 0)
+        return "";
+    const rows = result.orphans.map(({ tag, tests }) => `<li><code>@${tag}</code> in ${tests.map((test) => `<span class="name">${h(test.name)}</span>`).join(", ")}</li>`);
+    return [
+        '<section aria-labelledby="orphans">',
+        '<h2 id="orphans">Tags that match no item</h2>',
+        "<p>These tests carry a tag that is not an item id in the catalog. It is usually a misspelt id.</p>",
+        `<ul class="orphans">${rows.join("")}</ul>`,
+        "</section>",
+    ].join("\n");
+}
+/**
+ * GitHub's colours, light and dark. The status colours keep at least 4.5:1
+ * contrast with their background, for text.
+ */
+const STYLE = `
+:root{--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--link:#0969da;
+--done:#1a7f37;--done-bg:#dafbe1;--failed:#cf222e;--failed-bg:#ffebe9;--pending:#59636e;--pending-bg:#eff2f5;--bar:#1a7f37}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#f0f6fc;--muted:#9198a1;--line:#3d444d;--soft:#151b23;--link:#4493f8;
+--done:#3fb950;--done-bg:#12261e;--failed:#ff7b72;--failed-bg:#25171c;--pending:#9198a1;--pending-bg:#212830;--bar:#2ea043}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:32px 16px}
+a{color:var(--link)}
+code{font:13px ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
+h1{font-size:28px;margin:0 0 8px;overflow-wrap:anywhere}
+h2{font-size:20px;margin:40px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.eyebrow{margin:0;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.lead{font-size:17px;margin:0 0 4px}
+.meta,.count,.why,.note,.file,.none,.empty,footer{color:var(--muted)}
+.meta{margin:0;font-size:14px}
+.count{font-size:14px;font-weight:400;margin-left:8px}
+.map{margin:24px 0 0;width:fit-content;max-width:100%}
+.map img{display:block;max-width:100%;height:auto}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line)}
+thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.areas td.progress{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{display:inline-block;vertical-align:middle;margin-right:8px;width:120px;height:8px;border-radius:4px;background:var(--pending-bg);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--bar)}
+.items td:first-child{width:34%}
+.items td:nth-child(2){width:24%}
+.title,.why{display:block;overflow-wrap:anywhere}
+.why{font-size:13px;margin-top:4px}
+.pill,.test{display:inline-block;border-radius:999px;font-size:12px;font-weight:600;padding:1px 8px;white-space:nowrap}
+.pill.done,.test.passed{color:var(--done);background:var(--done-bg)}
+.pill.failed,.test.failed,.test.error{color:var(--failed);background:var(--failed-bg)}
+.pill.pending,.pill.dropped,.test.skipped,.test.missing{color:var(--pending);background:var(--pending-bg)}
+.pill.dropped{text-decoration:line-through}
+.tests,.orphans{margin:0;padding:0;list-style:none}
+.tests li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;margin:0 0 6px;overflow-wrap:anywhere}
+.tests .name,.tests .file,.tests .note{grid-column:2}
+details{margin-top:6px}
+summary{cursor:pointer;font-size:14px;padding:4px 0;color:var(--muted)}
+details .tests{margin-top:6px}
+.tests li:last-child{margin-bottom:0}
+.name{font-size:14px}
+.file{display:block;font-size:12px;font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
+a.file{color:var(--link)}
+.orphans li{margin:0 0 6px}
+footer{max-width:1000px;margin:0 auto;padding:24px 16px 48px;font-size:13px;border-top:1px solid var(--line)}
+@media (max-width:640px){.bar{width:64px}
+.items thead{display:none}
+.items,.items tbody{display:block}
+.items tr{display:grid;grid-template-columns:1fr auto;column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.items td{display:block;border:0;padding:0;width:auto}
+.items td:first-child,.items td:nth-child(2){width:auto}
+.items td:nth-child(3){grid-column:1/-1;margin-top:8px}}
+`
+    .trim()
+    .replace(/\n/g, "");
+
+/**
  * The action's logic, kept apart from the GitHub Actions toolkit so it can be
  * tested with a fake runner: index.ts passes the real one.
  *
  * It reads the catalog and the JUnit reports, decides which items are done,
- * draws the badges and reports the progress of each area.
+ * draws the badges, the progress map and the HTML report, and reports the
+ * progress of each area.
  */
 const DEFAULT_CATALOG = "progress.yml";
 const DEFAULT_OUTPUT = "roadmap-badges";
@@ -45006,17 +45602,22 @@ async function run(runner) {
             runner.info(`roadmap-badges: read ${plural(result.tests.length, "test")} from ` +
                 `${plural(reports.files, "report")}.`);
         }
-        runner.info(`roadmap-badges: ${progressText(result)}.`);
+        runner.info(`roadmap-badges: ${progressWords(result)}.`);
         runner.setOutput("done", String(result.done));
         runner.setOutput("percent", result.percent === null ? "" : String(result.percent));
         const badges = buildBadges(catalog, result);
         for (const badge of badges)
             runner.writeFile(posix.join(output, badge.name), badge.svg);
+        runner.writeFile(posix.join(output, MAP_FILE), renderMap(catalog, result));
+        const source = sourceFromEnv((name) => runner.getEnv(name));
+        runner.writeFile(posix.join(output, REPORT_FILE), renderReport(catalog, result, { source, isFile: (file) => runner.isFile(file) }));
         const folder = `${output.replace(/[\\/]+$/, "")}/`;
-        runner.info(`roadmap-badges: wrote ${plural(badges.length, "badge")} to ${folder}.`);
+        runner.info(`roadmap-badges: wrote ${plural(badges.length, "badge")}, ${MAP_FILE} and ` +
+            `${REPORT_FILE} to ${folder}.`);
         runner.setOutput("output", output);
         await runner.addSummary(summary(path, catalog, result, reports.files) +
-            `\n${plural(badges.length, "badge")} written to ${codeSpan(folder)}.\n`);
+            `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
+            `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n`);
         if (strict && result.orphans.length > 0) {
             runner.setFailed(`roadmap-badges: ${plural(result.orphans.length, "tag")} in test names ` +
                 `${result.orphans.length === 1 ? "matches" : "match"} no item, and "strict" is on.`);
@@ -45152,18 +45753,13 @@ function orphanMessage(tag, tests) {
     const more = tests.length > 1 ? ` and ${plural(tests.length - 1, "more test")}` : "";
     return `roadmap-badges: the tag @${tag}${where}${more} matches no item in the catalog. Is the id misspelt?`;
 }
-function progressText({ done, total, percent }) {
-    return percent === null
-        ? "no items to count"
-        : `${String(done)} of ${plural(total, "item")} done (${String(percent)}%)`;
-}
 function summary(path, catalog, result, reports) {
     const rows = result.areas.map((area) => `| ${tableCell(area.title)} | ${String(area.done)} | ${String(area.total)} | ` +
         `${area.percent === null ? "no items" : `${String(area.percent)}%`} | ${String(area.dropped)} |`);
     const source = reports === 0
         ? `Catalog ${codeSpan(path)}, no test reports.`
         : `Catalog ${codeSpan(path)}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
-    let text = `${HEADING}**${tableCell(catalog.project)}**: ${progressText(result)}. ${source}\n\n` +
+    let text = `${HEADING}**${tableCell(catalog.project)}**: ${progressWords(result)}. ${source}\n\n` +
         "| Area | Done | Items | Progress | Dropped |\n| --- | ---: | ---: | ---: | ---: |\n" +
         rows.join("\n") +
         "\n";
@@ -45194,37 +45790,6 @@ function summary(path, catalog, result, reports) {
     if (notes.length > 0)
         text += `\n${notes.map((note) => `- ${note}`).join("\n")}\n`;
     return text;
-}
-/** Why an item is not done, in a few words. */
-function why(item) {
-    const names = (tests) => {
-        const [first, ...rest] = tests;
-        if (first === undefined)
-            return "";
-        return `"${shorten(first.name)}"${rest.length > 0 ? ` and ${String(rest.length)} more` : ""}`;
-    };
-    switch (item.status) {
-        case "failed":
-            return `failed: ${names(item.tests.filter((test) => test.status === "failed" || test.status === "error"))}`;
-        case "missing-tests":
-            return `not in any report: ${names(item.missing)}`;
-        case "skipped":
-            return `skipped: ${names(item.tests.filter((test) => test.status === "skipped"))}`;
-        case "no-tests":
-            return `no test is tagged @${item.id}`;
-        case "not-done":
-            return "marked as not done";
-        case "done":
-        case "dropped":
-            return "";
-    }
-}
-function shorten(text, max = 80) {
-    const line = text.replace(/\s+/g, " ").trim();
-    return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-}
-function plural(count, word) {
-    return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 /** Text inside a code span: no backticks, and on one line. */
 function codeSpan(text) {
@@ -45290,10 +45855,12 @@ await run({
     findFiles: (pattern) => globSync(pattern, { exclude: (path) => SKIPPED_FOLDERS.has(basename(path)) })
         .filter((path) => statSync(path).isFile())
         .sort(),
+    isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false,
     writeFile: (path, text) => {
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, text, "utf8");
     },
+    getEnv: (name) => process.env[name],
     setFailed: (message) => {
         setFailed(message);
     },
