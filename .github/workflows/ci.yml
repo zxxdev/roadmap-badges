@@ -11,9 +11,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Runs on main are never
+# cancelled, so a publish that has started always finishes.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -76,12 +78,12 @@ jobs:
           reports: reports/junit.xml
           strict: true
 
-      # The badges the step above drew for this repository, to download from the
-      # run's page. They will be published on GitHub Pages in a later version.
-      - name: Upload this repository's badges
+      # The badges, map and report the step above made for this repository, to
+      # download from the run's page. On main, the publish job puts them on Pages.
+      - name: Upload this repository's report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: badges
+          name: report
           path: roadmap-badges/
           if-no-files-found: error
           retention-days: 14
@@ -153,8 +155,76 @@ jobs:
           test "$NO_REPORTS" = "failure" || { echo "::error::a pattern with no reports should fail, got '$NO_REPORTS'"; exit 1; }
           test "$STRICT" = "failure" || { echo "::error::a misspelt tag in strict mode should fail, got '$STRICT'"; exit 1; }
           # The example catalog (tests/fixtures/junit/catalog.yml) has three areas: one
-          # badge for each and one overall, and its overall result is the 40% checked above.
-          BADGES="$(cd roadmap-badges && LC_ALL=C ls)"
-          test "$BADGES" = "$(printf '%s\n' badge-pester.svg badge-pytest.svg badge-vitest.svg badge.svg)" || { echo "::error::expected four badges, got: $BADGES"; exit 1; }
+          # badge for each and one overall, the map and the report. Its overall result
+          # is the 40% checked above.
+          FILES="$(cd roadmap-badges && LC_ALL=C ls)"
+          test "$FILES" = "$(printf '%s\n' badge-pester.svg badge-pytest.svg badge-vitest.svg badge.svg progress.html progress.svg)" || { echo "::error::expected four badges, the map and the report, got: $FILES"; exit 1; }
           grep -q 'aria-label="junit-examples progress: 40% (6 of 15 items done)"' roadmap-badges/badge.svg || { echo "::error::the overall badge does not say 40%"; exit 1; }
+          grep -q 'aria-label="junit-examples progress map: 6 of 15 items done (40%)"' roadmap-badges/progress.svg || { echo "::error::the map does not say 40%"; exit 1; }
+          grep -q '<strong>6 of 15 items done (40%)</strong>' roadmap-badges/progress.html || { echo "::error::the report does not say 40%"; exit 1; }
+          grep -q "Content-Security-Policy\" content=\"default-src 'none'" roadmap-badges/progress.html || { echo "::error::the report has no Content Security Policy"; exit 1; }
           echo "All results are right."
+
+  # Publishes this repository's own report on GitHub Pages, from the gh-pages
+  # branch (docs/adr/0006). Only on pushes to main, once both jobs above pass.
+  # It is the only job that can write to the repository, so it runs nothing from
+  # the repository or its dependencies: it downloads the files that the checks
+  # job made and commits them with plain git.
+  publish:
+    name: Publish the report
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, action]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    # One publish at a time, and one that has started is never cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Download the report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: report
+          path: report
+
+      # The token goes in an HTTP header for each git command, as
+      # actions/checkout does, so it is never written to a file. A branch push
+      # with this token cannot reach main: its ruleset requires a pull request.
+      - name: Commit it to the gh-pages branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          echo "::add-mask::${header#AUTHORIZATION: basic }"
+          git init -q -b gh-pages site
+          cd site
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          # ls-remote exits with 2 when the branch does not exist yet (first
+          # publish), and with another code when it cannot reach GitHub.
+          status=0
+          git -c http.extraheader="$header" ls-remote --exit-code --heads origin gh-pages > /dev/null || status=$?
+          case "$status" in
+            0) git -c http.extraheader="$header" fetch -q --depth=1 origin gh-pages
+               git reset -q --hard FETCH_HEAD ;;
+            2) echo "No gh-pages branch yet: this is the first publish." ;;
+            *) exit "$status" ;;
+          esac
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R ../report/. .
+          # The report is also the site's front page. .nojekyll serves the files
+          # as they are, without GitHub Pages' Jekyll build.
+          cp progress.html index.html
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The report has not changed."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Publish the report for $GITHUB_SHA"
+          git -c http.extraheader="$header" push -q origin HEAD:gh-pages
+          echo "Published the report for $GITHUB_SHA."
