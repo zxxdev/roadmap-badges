@@ -2,3 +2,6 @@ dist/
 pnpm-lock.yaml
 # Generated from src/catalog/schema.ts; tests/json-schema.test.ts checks it.
 schema/progress.schema.json
+# Snapshots are the action's output byte for byte: formatting them would break them.
+tests/__snapshots__/
+docs/images/
