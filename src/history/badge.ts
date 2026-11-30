@@ -47,7 +47,8 @@ export function renderHistoryBadge(project: string, history: History): string {
         : `no change in items done ${period}`;
   return renderBadge({
     label: fullWindow ? WINDOW_LABEL : `since ${since}`,
-    message: change > 0 ? `+${String(change)} done` : change < 0 ? `${String(change)} done` : "no change",
+    message:
+      change > 0 ? `+${String(change)} done` : change < 0 ? `${String(change)} done` : "no change",
     color: change > 0 ? GAIN_COLOR : change < 0 ? LOSS_COLOR : NO_ITEMS_COLOR,
     title: `${name}: ${words} (${counts})`,
   });

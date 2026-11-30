@@ -193,7 +193,8 @@ function changes(before: HistoryPoint | undefined, entry: HistoryPoint, isFirst:
   if (isFirst) return '<span class="none">First point</span>';
   const { gained, lost } = itemChanges(before, entry);
   if (gained.length === 0 && lost.length === 0) return '<span class="none">No change</span>';
-  const list = (ids: readonly string[]) => ids.map((id) => `<code>${escapeXml(id)}</code>`).join(", ");
+  const list = (ids: readonly string[]) =>
+    ids.map((id) => `<code>${escapeXml(id)}</code>`).join(", ");
   return [
     gained.length > 0 ? `<span class="why up">Newly done: ${list(gained)}</span>` : "",
     lost.length > 0 ? `<span class="why down">No longer done: ${list(lost)}</span>` : "",

@@ -41,7 +41,11 @@ function sha(digit: string): string {
 }
 
 /** A point; each area is [total, ...done ids]. */
-function point(time: string, digit: string, areas: Record<string, [number, ...string[]]>): HistoryPoint {
+function point(
+  time: string,
+  digit: string,
+  areas: Record<string, [number, ...string[]]>,
+): HistoryPoint {
   return {
     time,
     commit: sha(digit),
@@ -95,9 +99,14 @@ describe("reading the history @history.record", () => {
   it("writes one point per line, so a new point adds one line", () => {
     const one = history(point("2026-11-20T10:00:00Z", "a", { api: [2, "api.get"] }));
     const two = history(...one.points, point("2026-11-21T10:00:00Z", "b", { api: [2] }));
-    expect(serializeHistory(two).split("\n").length - serializeHistory(one).split("\n").length).toBe(1);
+    expect(
+      serializeHistory(two).split("\n").length - serializeHistory(one).split("\n").length,
+    ).toBe(1);
     expect(serializeHistory(emptyHistory())).toBe('{\n  "schemaVersion": 1,\n  "points": []\n}\n');
-    expect(parseHistory(serializeHistory(emptyHistory()))).toEqual({ ok: true, history: emptyHistory() });
+    expect(parseHistory(serializeHistory(emptyHistory()))).toEqual({
+      ok: true,
+      history: emptyHistory(),
+    });
   });
 
   it("fails on a file that is not valid JSON, instead of starting again", () => {
@@ -233,7 +242,11 @@ describe("recording a point @history.record", () => {
           { id: "api.old", title: "Old", evidence: "junit", dropped: "Replaced" },
         ],
       },
-      { id: "docs", title: "Docs", items: [{ id: "docs.guide", title: "Guide", evidence: "manual", done: true }] },
+      {
+        id: "docs",
+        title: "Docs",
+        items: [{ id: "docs.guide", title: "Guide", evidence: "manual", done: true }],
+      },
     ],
   };
   const passing = (name: string): TestCase => ({
@@ -261,7 +274,10 @@ describe("recording a point @history.record", () => {
   it("starts a new history with one point, and adds a second in order", () => {
     const first = recordPoint(emptyHistory(), point("2026-11-20T10:00:00Z", "a", { api: [2] }));
     expect(first.replaced).toBe(false);
-    const second = recordPoint(first.history, point("2026-11-21T10:00:00Z", "b", { api: [2, "api.get"] }));
+    const second = recordPoint(
+      first.history,
+      point("2026-11-21T10:00:00Z", "b", { api: [2, "api.get"] }),
+    );
     expect(second.replaced).toBe(false);
     expect(second.history.points.map((entry) => entry.commit)).toEqual([sha("a"), sha("b")]);
   });
@@ -288,7 +304,10 @@ describe("recording a point @history.record", () => {
 
   it("says which items became done and which stopped being done", () => {
     const before = point("2026-11-20T10:00:00Z", "a", { api: [3, "api.get", "api.put"] });
-    const after = point("2026-11-21T10:00:00Z", "b", { api: [3, "api.get"], docs: [1, "docs.guide"] });
+    const after = point("2026-11-21T10:00:00Z", "b", {
+      api: [3, "api.get"],
+      docs: [1, "docs.guide"],
+    });
     expect(itemChanges(before, after)).toEqual({ gained: ["docs.guide"], lost: ["api.put"] });
   });
 });
@@ -326,7 +345,9 @@ describe("which runs record a point @history.record", () => {
       record: false,
       reason: "not running in a GitHub workflow",
     });
-    expect(shouldRecord(env({ ...push, GITHUB_EVENT_PATH: "/missing.json" }), files).record).toBe(false);
+    expect(shouldRecord(env({ ...push, GITHUB_EVENT_PATH: "/missing.json" }), files).record).toBe(
+      false,
+    );
     expect(shouldRecord(env(push), () => "not json").record).toBe(false);
     expect(shouldRecord(env({ ...push, GITHUB_SHA: "HEAD" }), files)).toEqual({
       record: false,
@@ -350,11 +371,11 @@ describe("the 7-day badge @history.recent", () => {
     expect(recent?.change).toBe(3);
     expect(recent?.fullWindow).toBe(true);
     const svg = renderHistoryBadge("demo", full);
-    expect(xmlTexts(svg)).toEqual(
-      expect.arrayContaining(["last 7 days", "+3 done"]),
-    );
+    expect(xmlTexts(svg)).toEqual(expect.arrayContaining(["last 7 days", "+3 done"]));
     expect(svg).toContain(`fill="${GAIN_COLOR}"`);
-    expect(svg).toContain('aria-label="demo: 3 more items done in the last 7 days (5 done now, 2 on 2026-11-22)"');
+    expect(svg).toContain(
+      'aria-label="demo: 3 more items done in the last 7 days (5 done now, 2 on 2026-11-22)"',
+    );
   });
 
   it("says since when for a history younger than 7 days", () => {
@@ -385,7 +406,9 @@ describe("the 7-day badge @history.recent", () => {
       point(now, "b", { api: [10, "api.a", "api.b"] }),
     );
     expect(recentChange(grown)?.change).toBe(0);
-    expect(xmlTexts(renderHistoryBadge("demo", grown))).toEqual(expect.arrayContaining(["no change"]));
+    expect(xmlTexts(renderHistoryBadge("demo", grown))).toEqual(
+      expect.arrayContaining(["no change"]),
+    );
   });
 
   it("has nothing to compare with one point or none", () => {
@@ -445,14 +468,22 @@ describe("the history chart @history.page", () => {
     expect(total.match(/H/g)).toHaveLength(3);
     expect(done.match(/H/g)).toHaveLength(3);
     expect(svg.match(/<circle /g)).toHaveLength(4);
-    // The catalog grew from 12 to 15 items: the total line ends higher than it starts.
-    const ys = total.match(/(?:M[\d.]+ |V)([\d.]+)/g)?.map((part) => Number(part.replace(/^M[\d.]+ |^V/, ""))) ?? [];
+    // The catalog grew once, from 12 to 15 items: the total line goes up once, and
+    // ends higher than it starts. A step with no change has no "V".
+    const ys =
+      total
+        .match(/(?:M[\d.]+ |V)([\d.]+)/g)
+        ?.map((part) => Number(part.replace(/^M[\d.]+ |^V/, ""))) ?? [];
+    expect(ys).toHaveLength(2);
     expect(ys.at(-1)).toBeLessThan(ys[0] ?? 0);
     expect(xmlTexts(svg)).toEqual(expect.arrayContaining(["2026-11-16", "2026-11-27"]));
   });
 
   it("draws a single point as a dot, and says so when there are none", () => {
-    const one = renderChart("demo", history(point("2026-11-30T12:00:00Z", "a", { api: [4, "a.1"] })));
+    const one = renderChart(
+      "demo",
+      history(point("2026-11-30T12:00:00Z", "a", { api: [4, "a.1"] })),
+    );
     expect(one.match(/<circle /g)).toHaveLength(1);
     // The lines are only a move: no step across ("H") to draw.
     const lines = one.match(/<path class="(?:done|total)" d="[^"]*"/g) ?? [];
@@ -465,7 +496,9 @@ describe("the history chart @history.page", () => {
     const none = renderChart("demo", emptyHistory());
     expect(none).not.toContain("<circle");
     expect(xmlTexts(none)).toEqual(
-      expect.arrayContaining(["No points yet: one is recorded on each push to the default branch."]),
+      expect.arrayContaining([
+        "No points yet: one is recorded on each push to the default branch.",
+      ]),
     );
   });
 
@@ -473,7 +506,7 @@ describe("the history chart @history.page", () => {
     const svg = renderChart(HOSTILE, history(point("2026-11-30T12:00:00Z", "a", { api: [1] })));
     expect(svg).not.toContain("<script>");
     // Cleaned (the invisible and control characters go) and cut to 40 characters.
-    expect(xmlTexts(svg).join(" ")).toContain('<script>alert("x")</script> & \'quotes\'…');
+    expect(xmlTexts(svg).join(" ")).toContain("<script>alert(\"x\")</script> & 'quotes'…");
     await expect(svg).toMatchFileSnapshot("./__snapshots__/history/escaped.svg");
   });
 
@@ -489,11 +522,15 @@ describe("the history page @history.page", () => {
   it("matches the example page", async () => {
     const { catalog, history: value } = example();
     const html = renderHistoryPage(catalog, value, { source: SOURCE });
-    expect(html).toContain("<strong>6 of 15 items done</strong> at the latest point; 2 more items done in the last 7 days.");
+    expect(html).toContain(
+      "<strong>6 of 15 items done</strong> at the latest point; 2 more items done in the last 7 days.",
+    );
     expect(html).toContain('<img src="history.svg"');
-    expect(html).toContain(`<a href="https://github.com/octo/demo/commit/${"e5a8d2f7b1c4e9a3d6f0b8c2e5a1d7f4b9c3e6a0"}"><code>e5a8d2f</code></a>`);
-    expect(html).toContain('Newly done: <code>pytest.param</code>');
-    expect(html).toContain('No longer done: <code>vitest.list</code>');
+    expect(html).toContain(
+      '<a href="https://github.com/octo/demo/commit/e5a8d2f7b1c4e9a3d6f0b8c2e5a1d7f4b9c3e6a0"><code>e5a8d2f</code></a>',
+    );
+    expect(html).toContain("Newly done: <code>pytest.param</code>");
+    expect(html).toContain("No longer done: <code>vitest.list</code>");
     await expect(html).toMatchFileSnapshot("./__snapshots__/history/example.html");
   });
 
@@ -502,8 +539,12 @@ describe("the history page @history.page", () => {
     const html = renderHistoryPage(catalog, value, {});
     // Against the point of 2026-11-19: Vitest 2 → 2, Pester 1 → 2, pytest 1 → 2.
     expect(html).toContain('<th scope="col" class="num">Last 7 days</th>');
-    expect(html).toContain('<tr><th scope="row">Pester</th><td class="num">2</td><td class="num">4</td><td class="num"><span class="up">+1</span></td></tr>');
-    expect(html).toContain('<tr><th scope="row">Vitest</th><td class="num">2</td><td class="num">5</td><td class="num">0</td></tr>');
+    expect(html).toContain(
+      '<tr><th scope="row">Pester</th><td class="num">2</td><td class="num">4</td><td class="num"><span class="up">+1</span></td></tr>',
+    );
+    expect(html).toContain(
+      '<tr><th scope="row">Vitest</th><td class="num">2</td><td class="num">5</td><td class="num">0</td></tr>',
+    );
     expect(html).not.toContain("/commit/");
   });
 
@@ -539,12 +580,16 @@ describe("the history page @history.page", () => {
       {},
     );
     expect(html).not.toContain("<script>");
-    expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos; evil");
+    expect(html).toContain(
+      "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &apos;quotes&apos; evil",
+    );
     expect(html).toContain("default-src 'none'");
     await expect(html).toMatchFileSnapshot("./__snapshots__/history/escaped.html");
   });
 
   it("counts done items across areas", () => {
-    expect(doneCount(point("2026-11-30T12:00:00Z", "a", { api: [3, "a.1", "a.2"], docs: [2, "d.1"] }))).toBe(3);
+    expect(
+      doneCount(point("2026-11-30T12:00:00Z", "a", { api: [3, "a.1", "a.2"], docs: [2, "d.1"] })),
+    ).toBe(3);
   });
 });

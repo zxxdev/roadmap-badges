@@ -57,7 +57,8 @@ export function renderChart(project: string, history: History): string {
   const right = WIDTH - PAD;
   const first = times[0] ?? 0;
   const span = (times.at(-1) ?? 0) - first;
-  const x = (time: number) => (span === 0 ? (left + right) / 2 : left + ((time - first) / span) * (right - left));
+  const x = (time: number) =>
+    span === 0 ? (left + right) / 2 : left + ((time - first) / span) * (right - left);
   const y = (value: number) => PLOT_BOTTOM - (value / top) * (PLOT_BOTTOM - PLOT_TOP);
 
   const body: string[] = [];
@@ -89,7 +90,13 @@ export function renderChart(project: string, history: History): string {
         `<circle class="dot" cx="${num(x(times[index] ?? 0))}" cy="${num(y(done[index] ?? 0))}" r="3.5"/>`,
       );
     }
-    body.push(...dateLabels(points.map((entry) => entry.time), left, right));
+    body.push(
+      ...dateLabels(
+        points.map((entry) => entry.time),
+        left,
+        right,
+      ),
+    );
   }
 
   const legend = [
@@ -170,7 +177,7 @@ export function axis(max: number): { top: number; step: number } {
   return { top: target, step: target };
 }
 
-/** A line that holds each value until the next point: across, then up or down. */
+/** A line that holds each value until the next point: across, then up or down if it changed. */
 function stepPath(
   times: readonly number[],
   values: readonly number[],
@@ -179,8 +186,10 @@ function stepPath(
 ): string {
   return times
     .map((time, index) => {
-      const value = y(values[index] ?? 0);
-      return index === 0 ? `M${num(x(time))} ${num(value)}` : `H${num(x(time))}V${num(value)}`;
+      const value = values[index] ?? 0;
+      if (index === 0) return `M${num(x(time))} ${num(y(value))}`;
+      const across = `H${num(x(time))}`;
+      return value === values[index - 1] ? across : `${across}V${num(y(value))}`;
     })
     .join("");
 }
@@ -196,7 +205,13 @@ function dateLabels(times: readonly string[], left: number, right: number): stri
   ];
 }
 
-function text(content: string, x: number, y: number, cls: string, anchor?: "end" | "middle"): string {
+function text(
+  content: string,
+  x: number,
+  y: number,
+  cls: string,
+  anchor?: "end" | "middle",
+): string {
   const align = anchor === undefined ? "" : ` text-anchor="${anchor}"`;
   return (
     `<text class="${cls}" x="${num(x)}" y="${num(y)}" font-size="${String(TEXT_SIZE)}"${align}>` +

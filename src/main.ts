@@ -314,7 +314,10 @@ interface HistoryRun {
  * the history, its chart, its page and the 7-day badge. Returns the lines for
  * the job summary.
  */
-function writeHistory(runner: Runner, { catalog, result, history, output, folder }: HistoryRun): string {
+function writeHistory(
+  runner: Runner,
+  { catalog, result, history, output, folder }: HistoryRun,
+): string {
   const decision = shouldRecord(
     (name) => runner.getEnv(name),
     (file) => runner.readFile(file),
