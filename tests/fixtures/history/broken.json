@@ -1,0 +1,4 @@
+{
+  "schemaVersion": 1,
+  "points": [
+    {"time":"2026-11-16T10:00:00Z","commit":"6a1f3e9b2c7d4a8e0f5b1c9d3e7a2f6b8c4d0e1a","areas":[{"id":"vitest","total":4,"done":["vitest.get"]}

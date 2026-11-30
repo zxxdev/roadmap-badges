@@ -21,7 +21,8 @@ export interface Source {
 
 const SERVER_URL = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/;
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+/** A commit id: 40 lowercase hexadecimal digits, or 64 in a SHA-256 repository. */
+export const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const RUN_ID = /^[0-9]+$/;
 
 /**

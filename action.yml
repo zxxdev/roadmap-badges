@@ -34,6 +34,17 @@ inputs:
       with other names are left alone. Absolute paths and ".." are refused.
     required: false
     default: roadmap-badges
+  history:
+    description: >-
+      Path to the history.json that an earlier run wrote, usually fetched from where you
+      publish (for example your gh-pages branch). When set, the action adds this run's point
+      to it, but only on a push to the default branch (a re-run on the same commit replaces
+      that commit's point), and writes history.json, the chart history.svg, the page
+      history.html and the 7-day badge history-badge.svg to the output folder. No file
+      starts a new history. A file that is not valid, or comes from a newer version, fails
+      the step before anything is written, so it is never overwritten.
+    required: false
+    default: ""
 
 outputs:
   output:
@@ -50,6 +61,12 @@ outputs:
     description: >-
       Percentage of items done, rounded down so that 100 means all of them. Empty when there
       is nothing to count.
+  history-points:
+    description: Number of points in the history after this run. Only with the history input.
+  history-recorded:
+    description: >-
+      "true" when this run added or replaced a point (a push to the default branch), "false"
+      otherwise. Only with the history input.
 
 runs:
   using: node24

@@ -6,20 +6,24 @@ history.
 
 [![CI](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml/badge.svg)](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml)
 [![Progress](https://zxxdev.github.io/roadmap-badges/badge.svg)](https://zxxdev.github.io/roadmap-badges/)
+[![Items done in the 7 days up to the last push](https://zxxdev.github.io/roadmap-badges/history-badge.svg)](https://zxxdev.github.io/roadmap-badges/history.html)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > **Status: early development.** Today the action reads the catalog and the JUnit test reports,
-> decides which items are done, reports the progress of each area in the job summary, and draws
-> an SVG badge for each area, a progress map and an HTML report. The history comes next (see
-> [Roadmap](#limitations-and-roadmap)).
+> decides which items are done, reports the progress of each area in the job summary, draws an
+> SVG badge for each area, a progress map and an HTML report, and keeps a history with a chart
+> and a 7-day badge. Version 1.0 comes next (see [Roadmap](#limitations-and-roadmap)).
 
 This repository measures itself with the action. On every push to `main`, CI runs it on this
 repository's catalog and the report of its own tests, and publishes the result on GitHub Pages:
-the progress badge above, this map and the
+the badges above, this map, the
 [full report](https://zxxdev.github.io/roadmap-badges/), which lists every item, why it is not
-done yet, and the tests that prove it.
+done yet, and the tests that prove it, and the
+[history](https://zxxdev.github.io/roadmap-badges/history.html), with one point per push.
 
 <a href="https://zxxdev.github.io/roadmap-badges/"><img src="https://zxxdev.github.io/roadmap-badges/progress.svg" alt="This repository's progress map, published by CI: one row per area and one square per item, coloured by its result."></a>
+
+<a href="https://zxxdev.github.io/roadmap-badges/history.html"><img src="https://zxxdev.github.io/roadmap-badges/history.svg" alt="This repository's progress history, published by CI: items done and items in the catalog at each push to main."></a>
 
 <p>
   <img src="docs/images/badges/progress-0.svg" alt="Badge: progress 0%, red">
@@ -70,12 +74,15 @@ the list grew.
   by its result, readable on light and dark pages.
 - Writes an **HTML report** (`progress.html`): every item with its result, the reason when it is
   not done, and its tests, each linked to its file in the repository.
+- Keeps a **history** (`history.json`): one point per push to the default branch, with the items
+  done in each area. It draws it as a chart (`history.svg`) and a page (`history.html`) that says
+  which items changed at each point, and a **7-day badge** with how many more items are done than
+  a week before.
 
 The action writes files; your workflow decides where they go. This repository publishes them on
 GitHub Pages (see [Publishing on GitHub Pages](#publishing-on-github-pages)).
 
-Planned (see [Roadmap](#limitations-and-roadmap)): **metric JSON** files with a target and a
-**history** in the Pages branch.
+Planned (see [Roadmap](#limitations-and-roadmap)): **metric JSON** files with a target.
 
 ## How it differs from existing actions
 
@@ -111,21 +118,24 @@ JUnit reports they write:
     path: ${{ steps.progress.outputs.output }}
 ```
 
-| Input     | Default          | Description                                                                                                                                                     |
-| --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog` | `progress.yml`   | Path to the catalog, relative to the repository root. The step fails if it is missing or wrong.                                                                 |
-| `reports` | (none)           | JUnit XML reports: glob patterns, one per line. Each must match at least one file. Needed when the catalog has items proved by tests.                           |
-| `strict`  | `false`          | When `true`, a tag in a test name that matches no item fails the step instead of warning.                                                                       |
-| `output`  | `roadmap-badges` | Folder for the badges, the map and the report, inside the repository, created if needed. Other files in it are left alone; absolute paths and `..` are refused. |
+| Input     | Default          | Description                                                                                                                                                                    |
+| --------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `catalog` | `progress.yml`   | Path to the catalog, relative to the repository root. The step fails if it is missing or wrong.                                                                                |
+| `reports` | (none)           | JUnit XML reports: glob patterns, one per line. Each must match at least one file. Needed when the catalog has items proved by tests.                                          |
+| `strict`  | `false`          | When `true`, a tag in a test name that matches no item fails the step instead of warning.                                                                                      |
+| `output`  | `roadmap-badges` | Folder for the badges, the map and the report, inside the repository, created if needed. Other files in it are left alone; absolute paths and `..` are refused.                |
+| `history` | (none)           | The `history.json` an earlier run wrote. When set, the action adds this run's point (only on a push to the default branch) and writes the history files ([History](#history)). |
 
-| Output    | Description                                                                            |
-| --------- | -------------------------------------------------------------------------------------- |
-| `areas`   | Number of areas in the catalog.                                                        |
-| `items`   | Number of items that count towards the total (dropped items do not).                   |
-| `dropped` | Number of dropped items.                                                               |
-| `done`    | Number of items done.                                                                  |
-| `percent` | Percentage done, rounded down so that 100 means everything. Empty if nothing to count. |
-| `output`  | The folder the badges, the map and the report were written to.                         |
+| Output             | Description                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `areas`            | Number of areas in the catalog.                                                        |
+| `items`            | Number of items that count towards the total (dropped items do not).                   |
+| `dropped`          | Number of dropped items.                                                               |
+| `done`             | Number of items done.                                                                  |
+| `percent`          | Percentage done, rounded down so that 100 means everything. Empty if nothing to count. |
+| `output`           | The folder the badges, the map and the report were written to.                         |
+| `history-points`   | Points in the history after this run. Only with the `history` input.                   |
+| `history-recorded` | `true` when this run added or replaced a point, `false` otherwise.                     |
 
 ### Badges
 
@@ -198,22 +208,112 @@ a snapshot test keeps this file in step with the code.</sub>
   that exists (Vitest and Pester write the file's path; pytest writes a module name, so its tests
   are shown without a link). Tags that match no item are listed at the end.
 
+### History
+
+With the `history` input, the action reads the `history.json` that an earlier run wrote, adds
+this run's point and writes, next to the badges ([ADR 0007](docs/adr/0007-keep-the-history-as-json-in-the-pages-branch.md)):
+
+- **`history.json`**: the points in time order, one per line. Each says when it was recorded (UTC),
+  for which commit, and which items were done in each area, so two points can be compared item by
+  item.
+- **`history.svg`**: a chart with two lines, items done and items in the catalog, so a catalog
+  that grows does not look like lost work. Each line holds its value until the next point, time
+  is to scale, and the legend gives the latest values.
+- **`history.html`**: the chart, a table of areas with their change over the last 7 days, and a
+  table of points that says which items became done, or stopped being done, at each one.
+- **`history-badge.svg`**: items done now minus items done at the most recent point at least 7
+  days older.
+
+This is the chart for an example history of four points ([tests/fixtures/history](tests/fixtures/history)),
+and the badge in its four forms: a gain, a drop, a history younger than 7 days, and a single point:
+
+<img src="docs/images/history-chart.svg" alt="Example history chart: items done go from 3 to 6 between 16 and 27 November, and items in the catalog from 12 to 15.">
+
+<p>
+  <img src="docs/images/badges/history-gain.svg" alt="Badge: 7 days to 2026-11-30, +3 done, green">
+  <img src="docs/images/badges/history-loss.svg" alt="Badge: 7 days to 2026-11-30, -1 done, red">
+  <img src="docs/images/badges/history-since.svg" alt="Badge: since 2026-11-28, +2 done, green">
+  <img src="docs/images/badges/history-none.svg" alt="Badge: 7-day change, 1 point so far, grey">
+</p>
+
+<sub>Drawn by the action's own code from fixed example histories; snapshot tests keep these files
+in step with the code.</sub>
+
+The rules:
+
+- **Only a push to the default branch adds a point.** A pull request, a scheduled run or a push to
+  another branch draws the history without changing it, so a pull request shows the history as it
+  is on `main`.
+- **One point per commit.** Re-running a workflow on the same commit replaces that commit's
+  numbers and keeps its time.
+- **A history that cannot be read is never overwritten.** Broken JSON, a file that does not match
+  the schema, points out of order, two points for one commit, or a file from a newer version of
+  the action: the step fails before writing anything. No file at all starts a new history, with a
+  warning in case the path is wrong.
+- **The 7-day badge counts items, not the percentage**, so adding items to the catalog does not
+  turn it red. A drop is shown as a negative number. The 7 days end at the newest point, the last
+  push, and the label says so ("7 days to 2026-11-30"): the badge is only redrawn on a push, so a
+  project that stopped does not keep showing an old week as this one. When the history is younger
+  than 7 days the badge compares with its first point and says "since" that day; with a single
+  point it says "1 point so far".
+
+The action does not fetch or push anything: the workflow gives it the previous `history.json` and
+publishes the new one. With the `gh-pages` branch, fetch it before the action:
+
+```yaml
+- name: Fetch the published history
+  run: |
+    set -euo pipefail
+    mkdir -p previous
+    # 2 means there is no gh-pages branch yet. Any other failure (no network,
+    # a GitHub error) must stop the job: treated as "no branch", it would start
+    # a new history and the publish step would replace the old one.
+    status=0
+    git ls-remote --exit-code --heads origin gh-pages > /dev/null || status=$?
+    case "$status" in
+      0) git fetch -q --depth=1 origin gh-pages
+         # Only if the file exists: an empty file would be an unreadable history.
+         if [ -n "$(git ls-tree --name-only FETCH_HEAD history.json)" ]; then
+           git show FETCH_HEAD:history.json > previous/history.json
+         fi ;;
+      2) echo "No gh-pages branch yet: a new history starts." ;;
+      *) exit "$status" ;;
+    esac
+- uses: zxxdev/roadmap-badges@main
+  with:
+    reports: reports/*.xml
+    history: previous/history.json
+```
+
+Before publishing, check that the new `history.json` has at least as many points as the one you
+fetched, as this repository's publish job does: it is the last guard against losing the history.
+This repository's workflow does the same with more checks (below). If a site is published only
+from an artifact, with no branch, download `history.json` from the published site instead; it is
+served with a ten-minute cache, so two runs close together can start from the same file.
+
 ### Publishing on GitHub Pages
 
 The action only writes files, so it needs no permissions. To publish them, this repository's CI
-has two more jobs that run only on pushes to `main`, after the checks pass
-([ADR 0006](docs/adr/0006-publish-the-report-from-a-gh-pages-branch.md)):
+reads the history before the action runs and has two more jobs that run only on pushes to
+`main`, after the checks pass
+([ADR 0006](docs/adr/0006-publish-the-report-from-a-gh-pages-branch.md),
+[ADR 0007](docs/adr/0007-keep-the-history-as-json-in-the-pages-branch.md)):
 
-1. **publish** (`contents: write`): downloads the files that the action wrote, commits them to a
-   `gh-pages` branch with plain git, which keeps a record of every publication, and uploads them
-   for Pages. It runs nothing from the repository or its dependencies.
-2. **deploy** (`pages: write`, `id-token: write`): deploys them with `actions/deploy-pages`. A
+1. **checks** (read only): fetches `history.json` from `gh-pages` with git, which has no cache,
+   notes which commit of the branch it read, and runs the action with it.
+2. **publish** (`contents: write`): downloads the files that the action wrote and commits them to
+   the `gh-pages` branch with plain git, which keeps a record of every publication; then it
+   uploads them for Pages. It runs nothing from the repository or its dependencies. Before
+   pushing, it stops if `gh-pages` has moved since the history was read, or if the new history has
+   fewer points than the branch. It never force-pushes.
+3. **deploy** (`pages: write`, `id-token: write`): deploys them with `actions/deploy-pages`. A
    push made with the workflow's token does not start a Pages build by itself.
 
-The whole workflow is in [.github/workflows/ci.yml](.github/workflows/ci.yml). In the repository's
-settings, Pages takes its source from "GitHub Actions". The site has the badges at
-`<site>/badge.svg` and `<site>/badge-<area id>.svg`, the map and the report, which is also the
-front page.
+Runs on `main` are never cancelled and run one at a time, so two runs cannot read and write the
+history at once. The whole workflow is in [.github/workflows/ci.yml](.github/workflows/ci.yml).
+In the repository's settings, Pages takes its source from "GitHub Actions". The site has the
+badges at `<site>/badge.svg`, `<site>/badge-<area id>.svg` and `<site>/history-badge.svg`, the
+map, the report, which is also the front page, and the history.
 
 ## The catalog: progress.yml
 
@@ -323,11 +423,15 @@ flowchart LR
   R --> S[job summary]
   R --> D[SVG badges]
   R --> P[progress map and report]
+  H0[previous history.json] --> R
+  R --> H[history, chart, page and 7-day badge]
   P --> W[GitHub Pages, from the workflow]
-  R -.-> H[history in the Pages branch]
+  H --> W
+  W -. next run .-> H0
 ```
 
-Solid lines exist today; dotted ones are planned. The code is in these parts:
+Solid lines exist today; the dotted input is planned, and the dotted loop is the workflow, not
+the action. The code is in these parts:
 
 - `src/catalog/`: the catalog's rules, written once with [zod](https://zod.dev/)
   (`schema.ts`), and the reader (`parse.ts`), which parses the YAML with
@@ -349,8 +453,12 @@ Solid lines exist today; dotted ones are planned. The code is in these parts:
   (`html.ts`). Every text in them is cleaned and escaped, and links to GitHub are built only from
   checked parts (`links.ts`): the variables GitHub sets, and test file paths that are relative,
   without `..`, and exist in the repository.
+- `src/history/`: the history file's rules and its strict reader, with migrations between
+  versions (`schema.ts`); recording a point, deciding which runs record one, and the 7-day change
+  (`record.ts`), all pure functions that get the time as a parameter; and the chart, the page and
+  the badge (`chart.ts`, `page.ts`, `badge.ts`), drawn and escaped like the report.
 - `src/main.ts`: the steps of a run, which talk to the runner only through a small `Runner`
-  interface, so tests pass a fake one.
+  interface, so tests pass a fake one. The runner is also the only clock.
 - `src/index.ts`: connects that interface to the real runner with
   [`@actions/core`](https://github.com/actions/toolkit/tree/main/packages/core).
 
@@ -373,6 +481,9 @@ Rollup bundles them, with their dependencies, into `dist/index.js`, which is wha
 - [0006](docs/adr/0006-publish-the-report-from-a-gh-pages-branch.md): the published report is
   kept in a `gh-pages` branch, as a record, and deployed with the Pages actions, by two jobs with
   only the permissions each needs.
+- [0007](docs/adr/0007-keep-the-history-as-json-in-the-pages-branch.md): the history is a JSON
+  file in the Pages branch; the action computes it and the workflow publishes it; only pushes to
+  the default branch add points, and a file that cannot be read is never overwritten.
 
 ## Quality
 
@@ -389,14 +500,21 @@ On every pull request and push to `main`, CI:
   own tests, in strict mode; on the example reports from Vitest, Pester and pytest, checking the
   result worked out by hand; and on an invalid catalog, a missing one, a pattern with no reports
   and a misspelt tag in strict mode, checking that each fails, and that the examples get one
-  badge per area plus the overall one, the map and the report;
+  badge per area plus the overall one, the map, the report and the history; on an example
+  history, checking that only a push to `main` adds a point; and on a broken history, checking
+  that the step fails and writes nothing;
 - uploads what the action wrote for this repository as the `report` artifact of the run and, on
   `main`, publishes it on GitHub Pages;
 - audits dependencies, and CodeQL analyses the source and the workflows.
 
-The progress badge and the map at the top are this repository's own, drawn by the action in that
-CI run and published on GitHub Pages; nobody types the number. They change only when a push to
-`main` passes CI.
+The badges, the map and the history at the top are this repository's own, drawn by the action in
+that CI run and published on GitHub Pages; nobody types the number. They change only when a push
+to `main` passes CI.
+
+The history's rules are tested as pure functions with a fixed clock: two runs on different
+commits give two points in order, the same commit gives one, a pull request adds none, a broken
+or newer file fails without being written, and the 7-day badge handles a young history, a single
+point, a drop and a growing catalog.
 
 ## Development
 
@@ -414,11 +532,13 @@ src/catalog/                  catalog rules (zod) and reader (yaml)
 src/evidence/                 JUnit reader (sax) and the rule that decides what is done
 src/badges/                   SVG badges: text, colours, drawing; font.ts is generated
 src/report/                   progress map, HTML report, links and the words for each result
+src/history/                  history file (schema, migrations), points, chart, page, 7-day badge
 src/main.ts, src/index.ts     the run, and its connection to the runner
 scripts/font-widths.ts        reads glyph widths from a TrueType font into src/badges/font.ts
 tests/                        Vitest tests
 tests/__snapshots__/          expected output of the edge cases and of the example report
 tests/fixtures/junit/         example reports from real tools, their sources and generate.sh
+tests/fixtures/history/       an example history, a broken one and one from a newer version
 docs/images/                  expected SVG of the README examples (snapshot files)
 schema/progress.schema.json   generated JSON Schema (committed, do not edit)
 dist/index.js                 generated bundle (committed, do not edit)
@@ -459,9 +579,15 @@ code in a reader's browser. Links in it are built only from values that GitHub s
 match what GitHub would set, and from test file paths that are relative, have no `..` and exist
 in the repository; each part of a path is URL-encoded.
 
+The history file is read as data with `JSON.parse` and checked against its schema; a file over 50
+MB is refused unread. The history page and chart are built like the report: every text from the
+catalog is cleaned and escaped, the page has the same Content Security Policy, and commit links
+use only ids the schema has checked to be hexadecimal.
+
 In this repository's workflow, only the publish job can write to the repository, and it runs
 nothing from the repository or its dependencies; its token cannot push to `main`, which requires
-a pull request. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+a pull request. It never force-pushes to `gh-pages`. To report a vulnerability, see
+[SECURITY.md](SECURITY.md).
 
 ## Limitations and roadmap
 
@@ -487,7 +613,14 @@ limits:
   that exists there but is not committed (generated by the build) gets a link that leads nowhere.
 - The report shows the map with `<img src="progress.svg">`, and its Content Security Policy only
   allows images from the same site. Opened from a downloaded artifact (`file://`), some browsers
-  block the map; the tables below it say the same.
+  block the map; the tables below it say the same. The history page does the same with its chart.
+- Points are recorded only on pushes to the default branch; there is no input to record another
+  branch. Nothing trims the history yet: it warns above 10,000 points.
+- With three pushes to `main` in quick succession, the middle run is cancelled by the concurrency
+  group and records no point ([ADR 0007](docs/adr/0007-keep-the-history-as-json-in-the-pages-branch.md)).
+  If that run is re-run later, its point is recorded with the time of the re-run.
+- The history knows items by id. Renaming an item's id looks like one item stopping being done and
+  another becoming done.
 
 Planned, in order:
 
@@ -496,7 +629,7 @@ Planned, in order:
 2. ~~Evidence: JUnit XML reports and the link between items and tests.~~ Done.
 3. ~~Badges: SVG with accessible text.~~ Done.
 4. ~~Progress map and HTML report, published on GitHub Pages with the badges.~~ Done.
-5. History in the Pages branch.
+5. ~~History in the Pages branch, with a chart and a 7-day badge.~~ Done.
 6. Version 1.0: metric files, a catalog built from an OpenAPI specification, more examples and
    the Marketplace listing.
 

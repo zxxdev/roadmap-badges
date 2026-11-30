@@ -5,3 +5,5 @@ schema/progress.schema.json
 # Snapshots are the action's output byte for byte: formatting them would break them.
 tests/__snapshots__/
 docs/images/
+# Histories in the action's own format (one point per line), and one broken on purpose.
+tests/fixtures/history/

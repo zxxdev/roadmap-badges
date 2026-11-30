@@ -12,7 +12,8 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels its older run. Runs on main are never
-# cancelled, so a publish that has started always finishes.
+# cancelled, so a publish that has started always finishes, and they run one at
+# a time, so no two runs read and write the history at once (docs/adr/0007).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -22,6 +23,10 @@ jobs:
     name: Lint, test and bundle
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      # The gh-pages commit the history was read from, or "none" if there was no
+      # branch yet. The publish job only pushes on top of that same commit.
+      pages-base: ${{ steps.history.outputs.base }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,13 +75,43 @@ jobs:
             exit 1
           fi
 
+      # The history published so far, read from the gh-pages branch with git, so
+      # no cache is involved (docs/adr/0007). The repository is public, so this
+      # needs no token. On a pull request it is only drawn; the action adds a
+      # point only on a push to main.
+      - name: Fetch the published history
+        id: history
+        run: |
+          set -euo pipefail
+          mkdir -p previous
+          # ls-remote exits with 2 when the branch does not exist yet, and with
+          # another code when it cannot reach GitHub: then the step fails.
+          status=0
+          git ls-remote --exit-code --heads origin gh-pages > /dev/null || status=$?
+          case "$status" in
+            0) git fetch -q --depth=1 origin gh-pages
+               base="$(git rev-parse FETCH_HEAD)"
+               if [ -n "$(git ls-tree --name-only FETCH_HEAD history.json)" ]; then
+                 git show FETCH_HEAD:history.json > previous/history.json
+                 echo "Read history.json from gh-pages at $base."
+               else
+                 echo "gh-pages has no history.json yet: the action starts a new history."
+               fi ;;
+            2) base=none
+               echo "No gh-pages branch yet: the action starts a new history." ;;
+            *) exit "$status" ;;
+          esac
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
       # Runs the action from this checkout, exactly as another repository would,
-      # on this repository's catalog and the test report written above.
+      # on this repository's catalog, the test report written above and the
+      # history read from gh-pages.
       - name: Compute this repository's progress
         uses: ./
         with:
           reports: reports/junit.xml
           strict: true
+          history: previous/history.json
 
       # The badges, map and report the step above made for this repository, to
       # download from the run's page. On main, the publish job puts them on Pages.
@@ -100,13 +135,15 @@ jobs:
 
       # The example reports were written by Vitest, Pester and pytest
       # (tests/fixtures/junit/generate.sh); catalog.yml works out the result by
-      # hand. The warning about the tag @vitest.gte is expected.
+      # hand. The warning about the tag @vitest.gte is expected. The example
+      # history has four points; a push to main adds a fifth.
       - name: Run on the example reports from real tools
         id: examples
         uses: ./
         with:
           catalog: tests/fixtures/junit/catalog.yml
           reports: tests/fixtures/junit/*.xml
+          history: tests/fixtures/history/history.json
 
       # These must fail. continue-on-error keeps the job going so the last
       # step can check that they did; their error annotations are expected.
@@ -141,35 +178,57 @@ jobs:
           reports: tests/fixtures/junit/*.xml
           strict: true
 
+      # A history that is not valid JSON must fail the step before anything is
+      # written, so the file is never overwritten.
+      - name: Run with a broken history (expected to fail)
+        id: broken-history
+        continue-on-error: true
+        uses: ./
+        with:
+          catalog: tests/fixtures/junit/catalog.yml
+          reports: tests/fixtures/junit/*.xml
+          history: tests/fixtures/history/broken.json
+          output: broken-history
+
       - name: Check the results
         env:
           COUNTS: ${{ steps.examples.outputs.areas }}/${{ steps.examples.outputs.items }}/${{ steps.examples.outputs.dropped }}/${{ steps.examples.outputs.done }}/${{ steps.examples.outputs.percent }}
+          HISTORY: ${{ steps.examples.outputs.history-points }}/${{ steps.examples.outputs.history-recorded }}
           INVALID: ${{ steps.invalid.outcome }}
           MISSING: ${{ steps.missing.outcome }}
           NO_REPORTS: ${{ steps.no-reports.outcome }}
           STRICT: ${{ steps.strict.outcome }}
+          BROKEN_HISTORY: ${{ steps.broken-history.outcome }}
         run: |
           test "$COUNTS" = "3/15/1/6/40" || { echo "::error::expected areas/items/dropped/done/percent 3/15/1/6/40, got '$COUNTS'"; exit 1; }
           test "$INVALID" = "failure" || { echo "::error::the invalid catalog should fail, got '$INVALID'"; exit 1; }
           test "$MISSING" = "failure" || { echo "::error::a missing catalog should fail, got '$MISSING'"; exit 1; }
           test "$NO_REPORTS" = "failure" || { echo "::error::a pattern with no reports should fail, got '$NO_REPORTS'"; exit 1; }
           test "$STRICT" = "failure" || { echo "::error::a misspelt tag in strict mode should fail, got '$STRICT'"; exit 1; }
+          test "$BROKEN_HISTORY" = "failure" || { echo "::error::a broken history should fail, got '$BROKEN_HISTORY'"; exit 1; }
+          test ! -e broken-history || { echo "::error::the run with a broken history wrote files"; exit 1; }
+          git diff --quiet -- tests/fixtures/history/ || { echo "::error::a history fixture was changed"; exit 1; }
+          # Only a push to main records a point: the example history has four.
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then want=5/true; else want=4/false; fi
+          test "$HISTORY" = "$want" || { echo "::error::expected history points/recorded $want, got '$HISTORY'"; exit 1; }
           # The example catalog (tests/fixtures/junit/catalog.yml) has three areas: one
-          # badge for each and one overall, the map and the report. Its overall result
-          # is the 40% checked above.
+          # badge for each and one overall, the map, the report and the history's four
+          # files. Its overall result is the 40% checked above.
           FILES="$(cd roadmap-badges && LC_ALL=C ls)"
-          test "$FILES" = "$(printf '%s\n' badge-pester.svg badge-pytest.svg badge-vitest.svg badge.svg progress.html progress.svg)" || { echo "::error::expected four badges, the map and the report, got: $FILES"; exit 1; }
+          test "$FILES" = "$(printf '%s\n' badge-pester.svg badge-pytest.svg badge-vitest.svg badge.svg history-badge.svg history.html history.json history.svg progress.html progress.svg)" || { echo "::error::expected four badges, the map, the report and the history, got: $FILES"; exit 1; }
+          grep -q '<strong>6 of 15 items done</strong> at the latest point' roadmap-badges/history.html || { echo "::error::the history page does not say 6 of 15"; exit 1; }
+          grep -q '"schemaVersion": 1' roadmap-badges/history.json || { echo "::error::history.json has no schema version"; exit 1; }
           grep -q 'aria-label="junit-examples progress: 40% (6 of 15 items done)"' roadmap-badges/badge.svg || { echo "::error::the overall badge does not say 40%"; exit 1; }
           grep -q 'aria-label="junit-examples progress map: 6 of 15 items done (40%)"' roadmap-badges/progress.svg || { echo "::error::the map does not say 40%"; exit 1; }
           grep -q '<strong>6 of 15 items done (40%)</strong>' roadmap-badges/progress.html || { echo "::error::the report does not say 40%"; exit 1; }
           grep -q "Content-Security-Policy\" content=\"default-src 'none'" roadmap-badges/progress.html || { echo "::error::the report has no Content Security Policy"; exit 1; }
           echo "All results are right."
 
-  # Records this repository's own report in the gh-pages branch and uploads it
-  # for GitHub Pages (docs/adr/0006). Only on pushes to main, once both jobs
-  # above pass. It is the only job that can write to the repository, so it runs
-  # nothing from the repository or its dependencies: it downloads the files that
-  # the checks job made and commits them with plain git.
+  # Records this repository's own report and history in the gh-pages branch and
+  # uploads them for GitHub Pages (docs/adr/0006, 0007). Only on pushes to main,
+  # once both jobs above pass. It is the only job that can write to the
+  # repository, so it runs nothing from the repository or its dependencies: it
+  # downloads the files that the checks job made and commits them with plain git.
   publish:
     name: Publish the report
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -196,6 +255,7 @@ jobs:
       - name: Commit it to the gh-pages branch
         env:
           TOKEN: ${{ github.token }}
+          BASE: ${{ needs.checks.outputs.pages-base }}
         run: |
           set -euo pipefail
           header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
@@ -209,10 +269,33 @@ jobs:
           git -c http.extraheader="$header" ls-remote --exit-code --heads origin gh-pages > /dev/null || status=$?
           case "$status" in
             0) git -c http.extraheader="$header" fetch -q --depth=1 origin gh-pages
-               git reset -q --hard FETCH_HEAD ;;
-            2) echo "No gh-pages branch yet: this is the first publish." ;;
+               git reset -q --hard FETCH_HEAD
+               head="$(git rev-parse HEAD)" ;;
+            2) head=none
+               echo "No gh-pages branch yet: this is the first publish." ;;
             *) exit "$status" ;;
           esac
+          # The checks job built the history on gh-pages as it was at $BASE. If the
+          # branch has moved since, publishing would drop what it gained: stop, and
+          # let a re-run build the history again. Nothing is ever force-pushed.
+          if [ "$head" != "$BASE" ]; then
+            echo "::error::gh-pages moved from '$BASE' to '$head' after the history was read. Nothing was published. Re-run all jobs (not only the failed ones), so the history is read again."
+            exit 1
+          fi
+          # A last guard against a bug in the action: the new history must keep
+          # every point that gh-pages has.
+          if [ -f history.json ]; then
+            if [ ! -f ../report/history.json ]; then
+              echo "::error::gh-pages has a history.json and the new report has none. Nothing was published."
+              exit 1
+            fi
+            old="$(jq '.points | length' history.json)"
+            new="$(jq '.points | length' ../report/history.json)"
+            if [ "$new" -lt "$old" ]; then
+              echo "::error::The new history has $new points and gh-pages has $old. Nothing was published."
+              exit 1
+            fi
+          fi
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -R ../report/. .
           # The report is also the site's front page.

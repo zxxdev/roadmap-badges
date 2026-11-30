@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { parseHistory } from "../src/history/schema.js";
 import { DEFAULT_CATALOG, run, tableCell, type FileLocation, type Runner } from "../src/main.js";
 
 /**
  * A runner that records what the action did, with the given inputs and files.
  * findFiles answers from `globs` (pattern to files), or finds a file whose
- * path is exactly the pattern. isFile is true for the given files, and getEnv
- * reads from `env`.
+ * path is exactly the pattern. isFile is true for the given files, getEnv
+ * reads from `env`, and the clock says `now`.
  */
 function fakeRunner(
   inputs: Record<string, string>,
   files: Record<string, string> = {},
   globs: Record<string, string[]> = {},
   env: Record<string, string> = {},
+  now = new Date("2026-11-30T09:15:00Z"),
 ) {
   const done = {
     logs: [] as string[],
@@ -41,6 +43,7 @@ function fakeRunner(
       done.written[path] = text;
     },
     getEnv: (name) => env[name],
+    now: () => now,
     setFailed: (message) => {
       done.failed = message;
     },
@@ -507,6 +510,157 @@ describe("run with tags that match no item @evidence.link", () => {
     expect(done.failed).toBe(
       'roadmap-badges: the "strict" input must be true or false, not "yes".',
     );
+  });
+});
+
+describe("run keeps a history @history.record", () => {
+  const PAYLOAD = JSON.stringify({ repository: { default_branch: "main" } });
+  /** The environment of a push to main for a commit made of one repeated digit. */
+  const push = (digit: string) => ({
+    GITHUB_EVENT_NAME: "push",
+    GITHUB_REF: "refs/heads/main",
+    GITHUB_EVENT_PATH: "/github/event.json",
+    GITHUB_SHA: digit.repeat(40),
+    GITHUB_SERVER_URL: "https://github.com",
+    GITHUB_REPOSITORY: "octo/demo",
+  });
+  const inputs = { reports: "reports/junit.xml", history: "previous/history.json" };
+
+  /** Runs the action with the given history file (or none) and returns what it did. */
+  async function runWith(
+    history: string | undefined,
+    env: Record<string, string>,
+    now: Date,
+    junit = PASSING,
+  ) {
+    const files: Record<string, string> = {
+      "progress.yml": CATALOG,
+      "reports/junit.xml": junit,
+      "/github/event.json": PAYLOAD,
+    };
+    if (history !== undefined) files["previous/history.json"] = history;
+    const fake = fakeRunner(inputs, files, {}, env, now);
+    await run(fake.runner);
+    return fake.done;
+  }
+
+  it("starts a history on the first push, and adds a second point on the next one", async () => {
+    const first = await runWith(undefined, push("a"), new Date("2026-11-29T10:00:00Z"));
+    expect(first.failed).toBeUndefined();
+    expect(first.warnings).toEqual([
+      "roadmap-badges: no history at previous/history.json, so a new one starts. " +
+        "If there should be one, check the path and the step that fetches it before publishing.",
+    ]);
+    expect(first.outputs["history-points"]).toBe("1");
+    expect(first.outputs["history-recorded"]).toBe("true");
+    expect(Object.keys(first.written).sort()).toEqual(
+      [
+        "badge-api.svg",
+        "badge-docs.svg",
+        "badge.svg",
+        "history-badge.svg",
+        "history.html",
+        "history.json",
+        "history.svg",
+        "progress.html",
+        "progress.svg",
+      ].map((file) => `roadmap-badges/${file}`),
+    );
+
+    const second = await runWith(
+      first.written["roadmap-badges/history.json"],
+      push("b"),
+      new Date("2026-11-30T10:00:00Z"),
+    );
+    const read = parseHistory(second.written["roadmap-badges/history.json"] ?? "");
+    expect(read.ok && read.history.points.map((point) => [point.time, point.commit])).toEqual([
+      ["2026-11-29T10:00:00Z", "a".repeat(40)],
+      ["2026-11-30T10:00:00Z", "b".repeat(40)],
+    ]);
+    expect(second.outputs["history-points"]).toBe("2");
+    expect(second.written["roadmap-badges/history.html"]).toContain("2 points since 2026-11-29");
+    expect(second.written["roadmap-badges/progress.html"]).toContain(
+      '<a href="history.html">history</a>',
+    );
+    expect(second.summary).toContain(
+      "**History**: 2 of 2 items done on 2026-11-30, 2 points since 2026-11-29. " +
+        "This run added a point for bbbbbbb.",
+    );
+  });
+
+  it("replaces the point when a run is repeated on the same commit", async () => {
+    const first = await runWith(undefined, push("a"), new Date("2026-11-29T10:00:00Z"), report());
+    const again = await runWith(
+      first.written["roadmap-badges/history.json"],
+      push("a"),
+      new Date("2026-11-29T11:00:00Z"),
+    );
+    const read = parseHistory(again.written["roadmap-badges/history.json"] ?? "");
+    expect(read.ok && read.history.points).toEqual([
+      {
+        time: "2026-11-29T10:00:00Z",
+        commit: "a".repeat(40),
+        areas: [
+          { id: "api", total: 1, done: ["api.get"] },
+          { id: "docs", total: 1, done: ["docs.guide"] },
+        ],
+      },
+    ]);
+    expect(again.logs).toContain(
+      "roadmap-badges: history: replaced the point for aaaaaaa, which a run on the same commit had recorded.",
+    );
+  });
+
+  it("draws the history on a pull request without adding a point", async () => {
+    const first = await runWith(undefined, push("a"), new Date("2026-11-29T10:00:00Z"));
+    const history = first.written["roadmap-badges/history.json"] ?? "";
+    const pr = await runWith(
+      history,
+      { ...push("b"), GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/7/merge" },
+      new Date("2026-11-30T10:00:00Z"),
+    );
+    expect(pr.failed).toBeUndefined();
+    expect(pr.written["roadmap-badges/history.json"]).toBe(history);
+    expect(pr.outputs["history-recorded"]).toBe("false");
+    expect(pr.logs).toContain(
+      "roadmap-badges: history: added no point: this run is for a pull_request event, not a push.",
+    );
+    expect(pr.written["roadmap-badges/history.html"]).toBeDefined();
+  });
+
+  it.each([
+    ["broken JSON", '{"schemaVersion": 1, "points": [', /is not valid JSON/],
+    [
+      "a point that does not match the schema",
+      '{"schemaVersion": 1, "points": [{"time": "yesterday", "commit": "x", "areas": []}]}',
+      /points\[0\]\.time: must be a UTC time/,
+    ],
+    [
+      "a newer schema version",
+      '{"schemaVersion": 9, "points": []}',
+      /newer version of roadmap-badges/,
+    ],
+  ])("fails on %s and writes nothing, so the file is never overwritten", async (_, text, error) => {
+    const done = await runWith(text, push("a"), new Date("2026-11-30T10:00:00Z"));
+    expect(done.failed).toMatch(
+      /^roadmap-badges: the history at previous\/history\.json has \d problems?\. It was left as it is, and nothing was written\.$/,
+    );
+    expect(done.errors[0]?.message).toMatch(error);
+    expect(done.written).toEqual({});
+    expect(done.summary).toContain("so it was left as it is and nothing was written");
+  });
+
+  it("writes no history files without the history input", async () => {
+    const { runner, done } = fakeRunner(
+      { reports: "reports/junit.xml" },
+      { "progress.yml": CATALOG, "reports/junit.xml": PASSING, "/github/event.json": PAYLOAD },
+      {},
+      push("a"),
+    );
+    await run(runner);
+    expect(Object.keys(done.written).filter((file) => file.includes("history"))).toEqual([]);
+    expect(done.outputs["history-points"]).toBeUndefined();
+    expect(done.written["roadmap-badges/progress.html"]).not.toContain("history.html");
   });
 });
 
