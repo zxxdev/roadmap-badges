@@ -118,12 +118,12 @@ JUnit reports they write:
     path: ${{ steps.progress.outputs.output }}
 ```
 
-| Input     | Default          | Description                                                                                                                                                     |
-| --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog` | `progress.yml`   | Path to the catalog, relative to the repository root. The step fails if it is missing or wrong.                                                                 |
-| `reports` | (none)           | JUnit XML reports: glob patterns, one per line. Each must match at least one file. Needed when the catalog has items proved by tests.                           |
-| `strict`  | `false`          | When `true`, a tag in a test name that matches no item fails the step instead of warning.                                                                       |
-| `output`  | `roadmap-badges` | Folder for the badges, the map and the report, inside the repository, created if needed. Other files in it are left alone; absolute paths and `..` are refused. |
+| Input     | Default          | Description                                                                                                                                                                    |
+| --------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `catalog` | `progress.yml`   | Path to the catalog, relative to the repository root. The step fails if it is missing or wrong.                                                                                |
+| `reports` | (none)           | JUnit XML reports: glob patterns, one per line. Each must match at least one file. Needed when the catalog has items proved by tests.                                          |
+| `strict`  | `false`          | When `true`, a tag in a test name that matches no item fails the step instead of warning.                                                                                      |
+| `output`  | `roadmap-badges` | Folder for the badges, the map and the report, inside the repository, created if needed. Other files in it are left alone; absolute paths and `..` are refused.                |
 | `history` | (none)           | The `history.json` an earlier run wrote. When set, the action adds this run's point (only on a push to the default branch) and writes the history files ([History](#history)). |
 
 | Output             | Description                                                                            |
