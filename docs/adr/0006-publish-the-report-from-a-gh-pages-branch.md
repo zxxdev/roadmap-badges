@@ -63,3 +63,6 @@ Option 3.
   action), pinned by commit like the others.
 - If the push fails because the branch moved, the job fails instead of retrying. With the
   concurrency group that should not happen; the history step will add a retry if it does.
+  (Revised by [ADR 0007](0007-keep-the-history-as-json-in-the-pages-branch.md): there is still no
+  retry, because it would need the repository's code in this job; the job checks instead that the
+  branch has not moved since the history was read.)
