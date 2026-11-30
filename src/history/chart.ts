@@ -52,7 +52,9 @@ export function renderChart(project: string, history: History): string {
   const totals = points.map(totalCount);
   const times = points.map((entry) => Date.parse(entry.time));
 
-  const { top, step } = axis(Math.max(0, ...totals));
+  // A loop, not Math.max(...totals): spreading tens of thousands of points
+  // into one call can exceed the engine's argument limit.
+  const { top, step } = axis(totals.reduce((max, value) => Math.max(max, value), 0));
   const labelWidth = Math.ceil(textWidth(String(top), TEXT_SIZE));
   // The chart is wider than 480 only when the project's name needs it; the
   // plot then uses the whole width.
