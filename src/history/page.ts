@@ -9,7 +9,7 @@ import type { Catalog } from "../catalog/schema.js";
 import { CONTENT_SECURITY_POLICY, REPORT_FILE, STYLE } from "../report/html.js";
 import { repositoryUrl, type Source } from "../report/links.js";
 import { plural } from "../report/status.js";
-import { CHART_FILE } from "./chart.js";
+import { CHART_FILE, chartDescription, chartSize } from "./chart.js";
 import {
   day,
   doneCount,
@@ -58,9 +58,15 @@ export function renderHistoryPage(
       `at the latest point` +
       (recent === undefined
         ? ""
-        : `; ${signed(recent.change)} ${recent.fullWindow ? "in the last 7 days" : `since ${day(recent.baseline.time)}`}`) +
+        : `; ${signed(recent.change)} ${windowWords(recent)}`) +
       ".";
   }
+  const size = chartSize(catalog.project);
+  // An <img> does not pass the SVG's own title and description to screen
+  // readers, so the alt text carries the same words.
+  const alt = escapeXml(
+    `Chart: ${chartDescription(history)} The tables below give the same numbers.`,
+  );
   const meta = [
     first === undefined
       ? "0 points"
@@ -89,7 +95,7 @@ export function renderHistoryPage(
     `<p class="lead">${lead}</p>`,
     `<p class="meta">${meta.join(" · ")}</p>`,
     "</header>",
-    `<figure class="map"><img src="${CHART_FILE}" alt="Chart of the items done and the items in the catalog over time. The tables below give the same information."></figure>`,
+    `<figure class="map"><img src="${CHART_FILE}" width="${String(size.width)}" height="${String(size.height)}" alt="${alt}"></figure>`,
     areasSection(catalog, latest, recent),
     pointsSection(history, options),
     "</main>",
@@ -112,7 +118,7 @@ function areasSection(
   const changeHeader =
     recent === undefined
       ? ""
-      : `<th scope="col" class="num">${recent.fullWindow ? "Last 7 days" : `Since ${day(recent.baseline.time)}`}</th>`;
+      : `<th scope="col" class="num">${recent.fullWindow ? `7 days to ${day(recent.latest.time)}` : `Since ${day(recent.baseline.time)}`}</th>`;
   const rows = catalog.areas.map((area) => {
     const now = latest.areas.find((entry) => entry.id === area.id);
     const before = recent?.baseline.areas.find((entry) => entry.id === area.id);
@@ -199,6 +205,16 @@ function changes(before: HistoryPoint | undefined, entry: HistoryPoint, isFirst:
     gained.length > 0 ? `<span class="why up">Newly done: ${list(gained)}</span>` : "",
     lost.length > 0 ? `<span class="why down">No longer done: ${list(lost)}</span>` : "",
   ].join("");
+}
+
+/**
+ * "in the 7 days up to 2026-11-27": the window ends at the newest point, which
+ * is the last push, not today. Or "since 2026-11-28" for a younger history.
+ */
+function windowWords(recent: RecentChange): string {
+  return recent.fullWindow
+    ? `in the 7 days up to ${day(recent.latest.time)}`
+    : `since ${day(recent.baseline.time)}`;
 }
 
 /** "+3", "-1" or "0", in words a screen reader reads right. */

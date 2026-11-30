@@ -16,11 +16,12 @@ import type { History } from "./schema.js";
 /** The chart's file name inside the output folder. */
 export const CHART_FILE = "history.svg";
 
-const WIDTH = 640;
+const WIDTH = 480;
 const HEIGHT = 260;
 const PAD = 16;
 const TITLE_SIZE = 15;
-const TEXT_SIZE = 12;
+/** 13 px at 480 px wide: still about 9 px when a phone shrinks the chart to its width. */
+const TEXT_SIZE = 13;
 const SEMIBOLD = 1.08;
 const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
 /** Points are marked with a dot up to this many; beyond it the dots would merge into a line. */
@@ -72,7 +73,7 @@ export function renderChart(project: string, history: History): string {
   if (points.length === 0) {
     body.push(
       text(
-        "No points yet: one is recorded on each push to the default branch.",
+        "No points yet: one per push to the default branch.",
         (left + right) / 2,
         (PLOT_TOP + PLOT_BOTTOM) / 2,
         "m",
@@ -80,9 +81,17 @@ export function renderChart(project: string, history: History): string {
       ),
     );
   } else {
+    // With every point at one moment (a single point) a step line has no
+    // length and would not show: draw a short stroke at the value instead.
+    const line = (values: readonly number[]) =>
+      span === 0
+        ? `M${num(x(first) - 12)} ${num(y(values.at(-1) ?? 0))}h24`
+        : stepPath(times, values, x, y);
+    // The catalog's line goes over the done line, so its dashes still show
+    // when everything is done and the two lines meet.
     body.push(
-      `<path class="total" d="${stepPath(times, totals, x, y)}"/>`,
-      `<path class="done" d="${stepPath(times, done, x, y)}"/>`,
+      `<path class="done" d="${line(done)}"/>`,
+      `<path class="total" d="${line(totals)}"/>`,
     );
     const marked = points.length <= MAX_DOTS ? times.map((_, index) => index) : [times.length - 1];
     for (const index of marked) {
@@ -99,26 +108,31 @@ export function renderChart(project: string, history: History): string {
     );
   }
 
+  // The legend gives the latest values, so they need not be read off the grid.
+  const latestDone = done.at(-1);
+  const latestTotal = totals.at(-1);
+  const doneLabel = latestDone === undefined ? "Items done" : `Items done: ${String(latestDone)}`;
+  const totalLabel =
+    latestTotal === undefined ? "Items in the catalog" : `Items in the catalog: ${String(latestTotal)}`;
   const legend = [
     `<path class="done" d="M${String(PAD)} ${String(LEGEND_TOP + 6)}h18"/>`,
-    text("Items done", PAD + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
+    text(doneLabel, PAD + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
   ];
-  const second = PAD + 24 + Math.ceil(textWidth("Items done", TEXT_SIZE)) + 20;
+  const second = PAD + 24 + Math.ceil(textWidth(doneLabel, TEXT_SIZE)) + 20;
   legend.push(
     `<path class="total" d="M${String(second)} ${String(LEGEND_TOP + 6)}h18"/>`,
-    text("Items in the catalog", second + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
+    text(totalLabel, second + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
   );
 
   const summary = summaryWords(history);
   const label = escapeXml(`${name} progress history: ${summary}`);
-  const heading = `${name} · progress history`;
-  const width = Math.max(WIDTH, Math.ceil(PAD + textWidth(heading, TITLE_SIZE) * SEMIBOLD + PAD));
+  const { width } = chartSize(project);
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" ` +
       `viewBox="0 0 ${String(width)} ${String(HEIGHT)}" role="img" aria-label="${label}">`,
     `  <title>${label}</title>`,
-    `  <desc>${escapeXml(description(history))}</desc>`,
+    `  <desc>${escapeXml(chartDescription(history))}</desc>`,
     "  <style>",
     `    ${rules(MAP_COLORS.light)}`,
     `    @media (prefers-color-scheme:dark){${rules(MAP_COLORS.dark)}}`,
@@ -147,8 +161,18 @@ export function summaryWords(history: History): string {
     : `${now}, ${plural(history.points.length, "point")} since ${day(first.time)}`;
 }
 
-/** The chart in words, for screen readers. */
-function description(history: History): string {
+/**
+ * The chart's size: 480 by 260, wider only when the project's name needs it.
+ * The page gives it to the image, so the page does not jump while it loads.
+ */
+export function chartSize(project: string): { width: number; height: number } {
+  const heading = `${cleanText(project, 40)} · progress history`;
+  const needed = Math.ceil(PAD + textWidth(heading, TITLE_SIZE) * SEMIBOLD + PAD);
+  return { width: Math.max(WIDTH, needed), height: HEIGHT };
+}
+
+/** The chart in words, for screen readers: its description, and the page's alt text. */
+export function chartDescription(history: History): string {
   const first = history.points[0];
   const last = history.points.at(-1);
   if (first === undefined || last === undefined) return "No points have been recorded yet.";
@@ -198,7 +222,10 @@ function stepPath(
 function dateLabels(times: readonly string[], left: number, right: number): string[] {
   const first = day(times[0] ?? "");
   const last = day(times.at(-1) ?? "");
-  if (first === last) return [text(first, (left + right) / 2, X_LABEL_BASELINE, "m", "middle")];
+  if (first === last) {
+    const label = times.length === 1 ? `${first} · first point` : first;
+    return [text(label, (left + right) / 2, X_LABEL_BASELINE, "m", "middle")];
+  }
   return [
     text(first, left, X_LABEL_BASELINE, "m"),
     text(last, right, X_LABEL_BASELINE, "m", "end"),

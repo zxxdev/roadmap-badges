@@ -359,7 +359,7 @@ function writeHistory(
   const change =
     recent === undefined
       ? ""
-      : ` Items done ${recent.fullWindow ? "in the last 7 days" : `since ${recent.baseline.time.slice(0, 10)}`}: ` +
+      : ` Items done ${recent.fullWindow ? `in the 7 days up to ${recent.latest.time.slice(0, 10)}` : `since ${recent.baseline.time.slice(0, 10)}`}: ` +
         `${recent.change > 0 ? "+" : ""}${String(recent.change)}.`;
   return (
     `\n**History**: ${summaryWords(updated)}. This run ${tableCell(note)}.${change} ` +

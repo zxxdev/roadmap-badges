@@ -371,10 +371,11 @@ describe("the 7-day badge @history.recent", () => {
     expect(recent?.change).toBe(3);
     expect(recent?.fullWindow).toBe(true);
     const svg = renderHistoryBadge("demo", full);
-    expect(xmlTexts(svg)).toEqual(expect.arrayContaining(["last 7 days", "+3 done"]));
+    // The window ends at the newest point, the last push, and the label says so.
+    expect(xmlTexts(svg)).toEqual(expect.arrayContaining(["7 days to 2026-11-30", "+3 done"]));
     expect(svg).toContain(`fill="${GAIN_COLOR}"`);
     expect(svg).toContain(
-      'aria-label="demo: 3 more items done in the last 7 days (5 done now, 2 on 2026-11-22)"',
+      'aria-label="demo: 3 more items done in the 7 days up to 2026-11-30 (5 done on 2026-11-30, 2 on 2026-11-22)"',
     );
   });
 
@@ -397,7 +398,7 @@ describe("the 7-day badge @history.recent", () => {
     const svg = renderHistoryBadge("demo", drop);
     expect(xmlTexts(svg)).toEqual(expect.arrayContaining(["-1 done"]));
     expect(svg).toContain(`fill="${LOSS_COLOR}"`);
-    expect(svg).toContain("1 fewer item done in the last 7 days");
+    expect(svg).toContain("1 fewer item done in the 7 days up to 2026-11-30");
   });
 
   it("counts items, not the percentage, so a growing catalog is no change", () => {
@@ -413,11 +414,12 @@ describe("the 7-day badge @history.recent", () => {
 
   it("has nothing to compare with one point or none", () => {
     expect(recentChange(history(point(now, "a", { api: [1] })))).toBeUndefined();
-    for (const few of [emptyHistory(), history(point(now, "a", { api: [1] }))]) {
-      expect(xmlTexts(renderHistoryBadge("demo", few))).toEqual(
-        expect.arrayContaining(["last 7 days", "no history yet"]),
-      );
-    }
+    expect(xmlTexts(renderHistoryBadge("demo", emptyHistory()))).toEqual(
+      expect.arrayContaining(["7-day change", "no points yet"]),
+    );
+    expect(xmlTexts(renderHistoryBadge("demo", history(point(now, "a", { api: [1] }))))).toEqual(
+      expect.arrayContaining(["7-day change", "1 point so far"]),
+    );
   });
 
   it("uses colours with at least 4.5:1 contrast with their white text", () => {
@@ -476,7 +478,17 @@ describe("the history chart @history.page", () => {
         ?.map((part) => Number(part.replace(/^M[\d.]+ |^V/, ""))) ?? [];
     expect(ys).toHaveLength(2);
     expect(ys.at(-1)).toBeLessThan(ys[0] ?? 0);
-    expect(xmlTexts(svg)).toEqual(expect.arrayContaining(["2026-11-16", "2026-11-27"]));
+    // The catalog's dashed line is drawn after the done line, so it stays visible
+    // where the two meet; the legend gives the latest values.
+    expect(svg.indexOf('<path class="total"')).toBeGreaterThan(svg.indexOf('<path class="done"'));
+    expect(xmlTexts(svg)).toEqual(
+      expect.arrayContaining([
+        "2026-11-16",
+        "2026-11-27",
+        "Items done: 6",
+        "Items in the catalog: 15",
+      ]),
+    );
   });
 
   it("draws a single point as a dot, and says so when there are none", () => {
@@ -485,20 +497,19 @@ describe("the history chart @history.page", () => {
       history(point("2026-11-30T12:00:00Z", "a", { api: [4, "a.1"] })),
     );
     expect(one.match(/<circle /g)).toHaveLength(1);
-    // The lines are only a move: no step across ("H") to draw.
+    // A step line through one point would have no length: each line is a short
+    // stroke at its value instead, so both show (the legend's strokes come last).
     const lines = one.match(/<path class="(?:done|total)" d="[^"]*"/g) ?? [];
-    expect(lines.length).toBeGreaterThan(0);
-    expect(lines.filter((line) => line.includes("H"))).toEqual([]);
-    expect(xmlTexts(one)).toEqual(expect.arrayContaining(["2026-11-30"]));
+    expect(lines).toHaveLength(4);
+    expect(lines.slice(0, 2).every((line) => line.endsWith('h24"'))).toBe(true);
+    expect(xmlTexts(one)).toEqual(expect.arrayContaining(["2026-11-30 · first point"]));
     expect(summaryWords(history(point("2026-11-30T12:00:00Z", "a", { api: [4, "a.1"] })))).toBe(
       "1 of 4 items done on 2026-11-30, the first point",
     );
     const none = renderChart("demo", emptyHistory());
     expect(none).not.toContain("<circle");
     expect(xmlTexts(none)).toEqual(
-      expect.arrayContaining([
-        "No points yet: one is recorded on each push to the default branch.",
-      ]),
+      expect.arrayContaining(["No points yet: one per push to the default branch."]),
     );
   });
 
@@ -523,9 +534,12 @@ describe("the history page @history.page", () => {
     const { catalog, history: value } = example();
     const html = renderHistoryPage(catalog, value, { source: SOURCE });
     expect(html).toContain(
-      "<strong>6 of 15 items done</strong> at the latest point; 2 more items done in the last 7 days.",
+      "<strong>6 of 15 items done</strong> at the latest point; 2 more items done in the 7 days up to 2026-11-27.",
     );
-    expect(html).toContain('<img src="history.svg"');
+    // The alt text says what the chart shows, since an <img> hides the SVG's own text.
+    expect(html).toContain(
+      '<img src="history.svg" width="480" height="260" alt="Chart: Items done went from 3 on 2026-11-16 to 6 on 2026-11-27, and items in the catalog from 12 to 15. The tables below give the same numbers.">',
+    );
     expect(html).toContain(
       '<a href="https://github.com/octo/demo/commit/e5a8d2f7b1c4e9a3d6f0b8c2e5a1d7f4b9c3e6a0"><code>e5a8d2f</code></a>',
     );
@@ -538,7 +552,7 @@ describe("the history page @history.page", () => {
     const { catalog, history: value } = example();
     const html = renderHistoryPage(catalog, value, {});
     // Against the point of 2026-11-19: Vitest 2 → 2, Pester 1 → 2, pytest 1 → 2.
-    expect(html).toContain('<th scope="col" class="num">Last 7 days</th>');
+    expect(html).toContain('<th scope="col" class="num">7 days to 2026-11-27</th>');
     expect(html).toContain(
       '<tr><th scope="row">Pester</th><td class="num">2</td><td class="num">4</td><td class="num"><span class="up">+1</span></td></tr>',
     );

@@ -6,7 +6,7 @@ history.
 
 [![CI](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml/badge.svg)](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml)
 [![Progress](https://zxxdev.github.io/roadmap-badges/badge.svg)](https://zxxdev.github.io/roadmap-badges/)
-[![Items done in the last 7 days](https://zxxdev.github.io/roadmap-badges/history-badge.svg)](https://zxxdev.github.io/roadmap-badges/history.html)
+[![Items done in the 7 days up to the last push](https://zxxdev.github.io/roadmap-badges/history-badge.svg)](https://zxxdev.github.io/roadmap-badges/history.html)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > **Status: early development.** Today the action reads the catalog and the JUnit test reports,
@@ -217,8 +217,8 @@ this run's point and writes, next to the badges ([ADR 0007](docs/adr/0007-keep-t
   for which commit, and which items were done in each area, so two points can be compared item by
   item.
 - **`history.svg`**: a chart with two lines, items done and items in the catalog, so a catalog
-  that grows does not look like lost work. Each line holds its value until the next point, and
-  time is to scale.
+  that grows does not look like lost work. Each line holds its value until the next point, time
+  is to scale, and the legend gives the latest values.
 - **`history.html`**: the chart, a table of areas with their change over the last 7 days, and a
   table of points that says which items became done, or stopped being done, at each one.
 - **`history-badge.svg`**: items done now minus items done at the most recent point at least 7
@@ -230,10 +230,10 @@ and the badge in its four forms: a gain, a drop, a history younger than 7 days, 
 <img src="docs/images/history-chart.svg" alt="Example history chart: items done go from 3 to 6 between 16 and 27 November, and items in the catalog from 12 to 15.">
 
 <p>
-  <img src="docs/images/badges/history-gain.svg" alt="Badge: last 7 days, +3 done, green">
-  <img src="docs/images/badges/history-loss.svg" alt="Badge: last 7 days, -1 done, red">
+  <img src="docs/images/badges/history-gain.svg" alt="Badge: 7 days to 2026-11-30, +3 done, green">
+  <img src="docs/images/badges/history-loss.svg" alt="Badge: 7 days to 2026-11-30, -1 done, red">
   <img src="docs/images/badges/history-since.svg" alt="Badge: since 2026-11-28, +2 done, green">
-  <img src="docs/images/badges/history-none.svg" alt="Badge: last 7 days, no history yet, grey">
+  <img src="docs/images/badges/history-none.svg" alt="Badge: 7-day change, 1 point so far, grey">
 </p>
 
 <sub>Drawn by the action's own code from fixed example histories; snapshot tests keep these files
@@ -250,9 +250,11 @@ The rules:
   the schema, points out of order, two points for one commit, or a file from a newer version of
   the action: the step fails before writing anything. No file at all starts a new history.
 - **The 7-day badge counts items, not the percentage**, so adding items to the catalog does not
-  turn it red. A drop is shown as a negative number. When the history is younger than 7 days the
-  badge compares with its first point and says "since" that day; with a single point it says "no
-  history yet".
+  turn it red. A drop is shown as a negative number. The 7 days end at the newest point, the last
+  push, and the label says so ("7 days to 2026-11-30"): the badge is only redrawn on a push, so a
+  project that stopped does not keep showing an old week as this one. When the history is younger
+  than 7 days the badge compares with its first point and says "since" that day; with a single
+  point it says "1 point so far".
 
 The action does not fetch or push anything: the workflow gives it the previous `history.json` and
 publishes the new one. With the `gh-pages` branch, fetch it before the action:

@@ -47,7 +47,9 @@ Option 3.
   most recent point at least 7 days older. A catalog that grows does not look like lost work. A
   history younger than 7 days is compared with its first point and the badge says "since" that
   day; a drop shows as a negative number. The chart draws two lines, items done and items in the
-  catalog, for the same reason.
+  catalog, for the same reason. The 7 days end at the newest point, not today, because the badge
+  is only redrawn on a push; its label gives that date ("7 days to 2026-11-30"), so a project
+  that stopped does not keep showing an old week as the current one.
 - **In this repository's workflow:** the checks job fetches `history.json` from `gh-pages` with
   git (no cache) and records which commit of the branch it read. Runs on `main` already run one
   at a time (the workflow's concurrency group never cancels them), so no other run can publish in

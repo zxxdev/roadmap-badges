@@ -285,6 +285,10 @@ jobs:
           # A last guard against a bug in the action: the new history must keep
           # every point that gh-pages has.
           if [ -f history.json ]; then
+            if [ ! -f ../report/history.json ]; then
+              echo "::error::gh-pages has a history.json and the new report has none. Nothing was published."
+              exit 1
+            fi
             old="$(jq '.points | length' history.json)"
             new="$(jq '.points | length' ../report/history.json)"
             if [ "$new" -lt "$old" ]; then
