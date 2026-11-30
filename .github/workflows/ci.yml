@@ -14,8 +14,10 @@ permissions:
 # A new push to a pull request cancels its older run. Runs on main are never
 # cancelled, so a publish that has started always finishes, and they run one at
 # a time, so no two runs read and write the history at once (docs/adr/0007).
+# The weekly run has a group of its own: it publishes nothing, and in the group
+# of main it could replace a push waiting to record its point.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

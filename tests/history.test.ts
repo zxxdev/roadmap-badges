@@ -379,6 +379,19 @@ describe("the 7-day badge @history.recent", () => {
     );
   });
 
+  it("counts a point exactly 7 days older as the start of the window", () => {
+    const edge = history(
+      point("2026-11-23T11:59:59Z", "a", { api: [5] }),
+      point("2026-11-23T12:00:00Z", "b", { api: [5, "api.a"] }),
+      point("2026-11-23T12:00:01Z", "c", { api: [5, "api.a", "api.b"] }),
+      point(now, "d", { api: [5, "api.a", "api.b", "api.c"] }),
+    );
+    const recent = recentChange(edge);
+    expect(recent?.baseline.commit).toBe(sha("b"));
+    expect(recent?.fullWindow).toBe(true);
+    expect(recent?.change).toBe(2);
+  });
+
   it("says since when for a history younger than 7 days", () => {
     const young = history(
       point("2026-11-28T09:00:00Z", "a", { api: [5, "api.a"] }),

@@ -72,7 +72,8 @@ Option 3.
   wait, but it cannot be combined with `cancel-in-progress: true`, which this workflow uses for
   pull requests, and the documentation does not say whether an expression that is true only for
   pull requests is allowed. One lost point when pushes land minutes apart is accepted for now;
-  moving the publishing to a workflow of its own would let it use `queue: max`.
+  moving the publishing to a workflow of its own would let it use `queue: max`. The weekly
+  scheduled run has a concurrency group of its own, so it never replaces a waiting push.
 - A re-run of an old commit that never got a point (its run was the cancelled middle one) adds a
   point with the time of the re-run, so it lands after newer points.
 - The file grows by one point per push to the default branch and nothing trims it yet. At a few
