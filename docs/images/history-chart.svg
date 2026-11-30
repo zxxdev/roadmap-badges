@@ -16,8 +16,8 @@
     <text class="m" x="32" y="106.2" font-size="12" text-anchor="end">10</text>
     <path class="grid" d="M40 53H624"/>
     <text class="m" x="32" y="57.2" font-size="12" text-anchor="end">15</text>
-    <path class="total" d="M40 82.4H205.9V82.4H397.6V53H624V53"/>
-    <path class="done" d="M40 170.6H205.9V160.8H397.6V141.2H624V141.2"/>
+    <path class="total" d="M40 82.4H205.9H397.6V53H624"/>
+    <path class="done" d="M40 170.6H205.9V160.8H397.6V141.2H624"/>
     <circle class="dot" cx="40" cy="170.6" r="3.5"/>
     <circle class="dot" cx="205.9" cy="160.8" r="3.5"/>
     <circle class="dot" cx="397.6" cy="141.2" r="3.5"/>

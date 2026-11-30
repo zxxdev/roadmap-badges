@@ -30271,7 +30271,7 @@ function time(args) {
     return new RegExp(`^${timeSource(args)}$`);
 }
 // Adapted from https://stackoverflow.com/a/3143231
-function datetime(args) {
+function datetime$1(args) {
     const opts = ["Z"];
     // if (args.offset) opts.push(`([+-]\\d{2}:\\d{2})`);
     if (args.offset)
@@ -31045,7 +31045,7 @@ const $ZodKSUID = /*@__PURE__*/ $constructor("$ZodKSUID", (inst, def) => {
     $ZodStringFormat.init(inst, def);
 });
 const $ZodISODateTime = /*@__PURE__*/ $constructor("$ZodISODateTime", (inst, def) => {
-    def.pattern ?? (def.pattern = datetime(def));
+    def.pattern ?? (def.pattern = datetime$1(def));
     $ZodStringFormat.init(inst, def);
 });
 const $ZodISODate = /*@__PURE__*/ $constructor("$ZodISODate", (inst, def) => {
@@ -35392,6 +35392,10 @@ function superRefine(fn, params) {
     return _superRefine(fn, params);
 }
 
+function datetime(params) {
+    return _isoDateTime(ZodISODateTime, params);
+}
+
 /**
  * The shape of progress.yml, written once with zod. The same definition checks
  * catalogs at run time and produces the JSON Schema that editors use to
@@ -35404,20 +35408,20 @@ function superRefine(fn, params) {
  */
 const ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 const ID_RULE = 'must be lowercase letters and digits, joined by single "." or "-" (for example "api.get-user")';
-const id = (what) => string$1()
+const id$1 = (what) => string$1()
     .max(64, { error: "must be at most 64 characters" })
     .regex(ID_PATTERN, { error: ID_RULE })
     .meta({ description: `${what} Lowercase letters and digits joined by "." or "-".` });
-const text$1 = (description) => string$1().trim().min(1, { error: "must not be empty" }).meta({ description });
-const dropped = text$1("Why the item was dropped. A dropped item leaves the total but stays in the report with this reason.");
+const text$2 = (description) => string$1().trim().min(1, { error: "must not be empty" }).meta({ description });
+const dropped = text$2("Why the item was dropped. A dropped item leaves the total but stays in the report with this reason.");
 const testSelector = strictObject({
-    name: text$1("The test's name, exactly as it appears in the JUnit report."),
-    classname: text$1("The test's classname in the JUnit report, when the name alone is ambiguous.").optional(),
+    name: text$2("The test's name, exactly as it appears in the JUnit report."),
+    classname: text$2("The test's classname in the JUnit report, when the name alone is ambiguous.").optional(),
 })
     .meta({ description: "One test that proves the item." });
 const junitItem = strictObject({
-    id: id("Unique id of the item; tests link to it with @<id> in their name."),
-    title: text$1("What the item is, in a few words."),
+    id: id$1("Unique id of the item; tests link to it with @<id> in their name."),
+    title: text$2("What the item is, in a few words."),
     evidence: literal("junit")
         .meta({ description: "Done when all its tests are in the JUnit reports and pass." }),
     tests: array(testSelector)
@@ -35430,8 +35434,8 @@ const junitItem = strictObject({
 })
     .meta({ title: "Item proved by tests" });
 const manualItem = strictObject({
-    id: id("Unique id of the item."),
-    title: text$1("What the item is, in a few words."),
+    id: id$1("Unique id of the item."),
+    title: text$2("What the item is, in a few words."),
     evidence: literal("manual").meta({
         description: "Decided by the done flag. Use it only for what no test can check.",
     }),
@@ -35443,8 +35447,8 @@ const manualItem = strictObject({
 const EVIDENCE_TYPES = ["junit", "manual"];
 const item = discriminatedUnion("evidence", [junitItem, manualItem]);
 const area = strictObject({
-    id: id("Unique id of the area; it names the area's badge file."),
-    title: text$1("The area's name, shown on its badge and in the report."),
+    id: id$1("Unique id of the area; it names the area's badge file."),
+    title: text$2("The area's name, shown on its badge and in the report."),
     items: array(item).meta({ description: "What the area sets out to do." }),
 })
     .meta({ description: "A group of items with its own badge." });
@@ -35491,7 +35495,7 @@ const badges = strictObject({
 })
     .meta({ description: "How the badges look." });
 const catalogSchema = strictObject({
-    project: text$1("The project's name, shown in the report."),
+    project: text$2("The project's name, shown in the report."),
     badges: badges.optional(),
     areas: array(area)
         .min(1, { error: "needs at least one area" })
@@ -35609,14 +35613,14 @@ function escapeXml(text) {
  */
 /** Longest label, in characters; longer ones end in "…". */
 const MAX_LABEL = 40;
-const HEIGHT = 20;
+const HEIGHT$1 = 20;
 /** Space between the text and the edge of its box, on each side. */
 const PADDING = 6;
 const RADIUS = 3;
 /** Where the text sits: the baseline of an 11 px font, centred in 20 px. */
 const BASELINE = 14;
 /** Verdana first, as most badges use; the widths come from DejaVu Sans, its common stand-in. */
-const FONT_FAMILY$1 = "Verdana,DejaVu Sans,sans-serif";
+const FONT_FAMILY$2 = "Verdana,DejaVu Sans,sans-serif";
 /**
  * The badge as an SVG document. Every piece of text is cleaned and escaped,
  * and the colour is checked, so nothing from the catalog can add markup.
@@ -35635,20 +35639,20 @@ function renderBadge(badge) {
     const labelWidth = Math.round(labelText) + 2 * PADDING;
     const messageWidth = Math.round(messageText) + 2 * PADDING;
     const width = labelWidth + messageWidth;
-    const text = (content, x, length, fill) => `    <text x="${num$1(x)}" y="${String(BASELINE)}" fill="${fill}" textLength="${num$1(length)}">` +
+    const text = (content, x, length, fill) => `    <text x="${num$2(x)}" y="${String(BASELINE)}" fill="${fill}" textLength="${num$2(length)}">` +
         `${escapeXml(content)}</text>`;
     return [
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" ` +
-            `viewBox="0 0 ${String(width)} ${String(HEIGHT)}" role="img" aria-label="${title}">`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT$1)}" ` +
+            `viewBox="0 0 ${String(width)} ${String(HEIGHT$1)}" role="img" aria-label="${title}">`,
         `  <title>${title}</title>`,
         // The message's box, starting just under the label's right edge; then the
         // label's box, with a square strip so the join between them is straight. The
         // message's box does not reach the left corners, so its anti-aliased edge
         // cannot tint them.
-        `  <rect x="${String(labelWidth - RADIUS)}" width="${String(messageWidth + RADIUS)}" height="${String(HEIGHT)}" rx="${String(RADIUS)}" fill="${color}"/>`,
-        `  <rect width="${String(labelWidth)}" height="${String(HEIGHT)}" rx="${String(RADIUS)}" fill="${LABEL_COLOR}"/>`,
-        `  <rect x="${String(labelWidth - RADIUS)}" width="${String(RADIUS)}" height="${String(HEIGHT)}" fill="${LABEL_COLOR}"/>`,
-        `  <g font-family="${FONT_FAMILY$1}" font-size="${String(FONT_SIZE)}" text-anchor="middle">`,
+        `  <rect x="${String(labelWidth - RADIUS)}" width="${String(messageWidth + RADIUS)}" height="${String(HEIGHT$1)}" rx="${String(RADIUS)}" fill="${color}"/>`,
+        `  <rect width="${String(labelWidth)}" height="${String(HEIGHT$1)}" rx="${String(RADIUS)}" fill="${LABEL_COLOR}"/>`,
+        `  <rect x="${String(labelWidth - RADIUS)}" width="${String(RADIUS)}" height="${String(HEIGHT$1)}" fill="${LABEL_COLOR}"/>`,
+        `  <g font-family="${FONT_FAMILY$2}" font-size="${String(FONT_SIZE)}" text-anchor="middle">`,
         text(label, labelWidth / 2, labelText, textColorFor(LABEL_COLOR)),
         text(message, labelWidth + messageWidth / 2, messageText, textColorFor(color)),
         "  </g>",
@@ -35664,7 +35668,7 @@ function checkedColor(color) {
     return color.toLowerCase();
 }
 /** A coordinate with at most one decimal: "57" or "57.3". */
-function num$1(value) {
+function num$2(value) {
     return String(Math.round(value * 10) / 10);
 }
 
@@ -44961,77 +44965,6 @@ function notJUnit(root) {
         : reason;
 }
 
-/**
- * Links from the HTML report to the repository on GitHub: the commit the run
- * was for, the run itself, and the file of each test.
- *
- * Every part of a link comes from the environment that GitHub sets or from a
- * test report, so each one is checked before it goes into a URL. A link that
- * cannot be made safely is left out, not guessed.
- */
-const SERVER_URL = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/;
-const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-const RUN_ID = /^[0-9]+$/;
-/**
- * The source from GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_SHA and
- * GITHUB_RUN_ID. Undefined outside a workflow, or if any of the first three is
- * missing or not what GitHub would set: then the report has no links.
- */
-function sourceFromEnv(getEnv) {
-    const serverUrl = getEnv("GITHUB_SERVER_URL")?.replace(/\/+$/, "") ?? "";
-    const repository = getEnv("GITHUB_REPOSITORY") ?? "";
-    const sha = getEnv("GITHUB_SHA") ?? "";
-    const runId = getEnv("GITHUB_RUN_ID");
-    if (!SERVER_URL.test(serverUrl) || !REPOSITORY.test(repository) || !SHA.test(sha)) {
-        return undefined;
-    }
-    // "." and ".." match the pattern but are not repository names.
-    if (repository.split("/").some((part) => part === "." || part === ".."))
-        return undefined;
-    return {
-        serverUrl,
-        repository,
-        sha,
-        runId: runId !== undefined && RUN_ID.test(runId) ? runId : undefined,
-    };
-}
-function repositoryUrl(source) {
-    return `${source.serverUrl}/${source.repository}`;
-}
-function commitUrl(source) {
-    return `${repositoryUrl(source)}/commit/${source.sha}`;
-}
-function runUrl(source) {
-    return source.runId === undefined
-        ? undefined
-        : `${repositoryUrl(source)}/actions/runs/${source.runId}`;
-}
-/**
- * The path of a test's file, if its classname is one: Vitest and Pester write
- * the test file's path, relative to where they ran, as the classname. Only a
- * plain relative path counts: forward slashes, no empty, "." or ".." parts, no
- * drive letter and no control characters. Whether the file exists is checked
- * by the caller, because a classname such as "tests.test_demo" (pytest) looks
- * like a file name too.
- */
-function relativeFilePath(classname) {
-    if (classname === "" || classname.length > 500)
-        return undefined;
-    // eslint-disable-next-line no-control-regex -- matching control characters is the point
-    if (/[\\\u{0}-\u{1F}\u{7F}]/u.test(classname) || /^[A-Za-z]:/.test(classname))
-        return undefined;
-    const parts = classname.split("/");
-    if (parts.some((part) => part === "" || part === "." || part === ".."))
-        return undefined;
-    return classname;
-}
-/** A link to a file at the run's commit, with each part of the path encoded. */
-function fileUrl(source, path) {
-    const encoded = path.split("/").map(encodeURIComponent).join("/");
-    return `${repositoryUrl(source)}/blob/${source.sha}/${encoded}`;
-}
-
 /** A short name for each item result. */
 const STATUS_LABELS = {
     done: "Done",
@@ -45096,6 +45029,255 @@ function plural(count, word) {
 }
 
 /**
+ * Links from the HTML report to the repository on GitHub: the commit the run
+ * was for, the run itself, and the file of each test.
+ *
+ * Every part of a link comes from the environment that GitHub sets or from a
+ * test report, so each one is checked before it goes into a URL. A link that
+ * cannot be made safely is left out, not guessed.
+ */
+const SERVER_URL = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?$/;
+const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+/** A commit id: 40 lowercase hexadecimal digits, or 64 in a SHA-256 repository. */
+const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const RUN_ID = /^[0-9]+$/;
+/**
+ * The source from GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_SHA and
+ * GITHUB_RUN_ID. Undefined outside a workflow, or if any of the first three is
+ * missing or not what GitHub would set: then the report has no links.
+ */
+function sourceFromEnv(getEnv) {
+    const serverUrl = getEnv("GITHUB_SERVER_URL")?.replace(/\/+$/, "") ?? "";
+    const repository = getEnv("GITHUB_REPOSITORY") ?? "";
+    const sha = getEnv("GITHUB_SHA") ?? "";
+    const runId = getEnv("GITHUB_RUN_ID");
+    if (!SERVER_URL.test(serverUrl) || !REPOSITORY.test(repository) || !SHA.test(sha)) {
+        return undefined;
+    }
+    // "." and ".." match the pattern but are not repository names.
+    if (repository.split("/").some((part) => part === "." || part === ".."))
+        return undefined;
+    return {
+        serverUrl,
+        repository,
+        sha,
+        runId: runId !== undefined && RUN_ID.test(runId) ? runId : undefined,
+    };
+}
+function repositoryUrl(source) {
+    return `${source.serverUrl}/${source.repository}`;
+}
+function commitUrl(source) {
+    return `${repositoryUrl(source)}/commit/${source.sha}`;
+}
+function runUrl(source) {
+    return source.runId === undefined
+        ? undefined
+        : `${repositoryUrl(source)}/actions/runs/${source.runId}`;
+}
+/**
+ * The path of a test's file, if its classname is one: Vitest and Pester write
+ * the test file's path, relative to where they ran, as the classname. Only a
+ * plain relative path counts: forward slashes, no empty, "." or ".." parts, no
+ * drive letter and no control characters. Whether the file exists is checked
+ * by the caller, because a classname such as "tests.test_demo" (pytest) looks
+ * like a file name too.
+ */
+function relativeFilePath(classname) {
+    if (classname === "" || classname.length > 500)
+        return undefined;
+    // eslint-disable-next-line no-control-regex -- matching control characters is the point
+    if (/[\\\u{0}-\u{1F}\u{7F}]/u.test(classname) || /^[A-Za-z]:/.test(classname))
+        return undefined;
+    const parts = classname.split("/");
+    if (parts.some((part) => part === "" || part === "." || part === ".."))
+        return undefined;
+    return classname;
+}
+/** A link to a file at the run's commit, with each part of the path encoded. */
+function fileUrl(source, path) {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    return `${repositoryUrl(source)}/blob/${source.sha}/${encoded}`;
+}
+
+/** The badge's window, in days. */
+const RECENT_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** This run's point: the time, the commit, and the items done in each area. */
+function pointFromEvaluation(result, commit, now) {
+    return {
+        time: utcSeconds(now),
+        commit,
+        areas: result.areas.map((area) => ({
+            id: area.id,
+            total: area.total,
+            done: area.items.filter((item) => item.status === "done").map((item) => item.id),
+        })),
+    };
+}
+/** "2026-11-30T09:15:42Z": UTC, to the second. */
+function utcSeconds(date) {
+    return date.toISOString().replace(/\.\d+Z$/, "Z");
+}
+/**
+ * The history with the point added. A point for a commit that already has one
+ * replaces its numbers and keeps its time and place, so re-running a workflow
+ * never adds a second point for the same commit. A new point goes in time
+ * order; with a working clock that is the end.
+ */
+function recordPoint(history, point) {
+    const points = [...history.points];
+    const existing = points.findIndex((entry) => entry.commit === point.commit);
+    const old = points[existing];
+    if (old !== undefined) {
+        points[existing] = { ...point, time: old.time };
+        return { history: { ...history, points }, replaced: true };
+    }
+    let at = points.length;
+    while (at > 0 && Date.parse(points[at - 1]?.time ?? "") > Date.parse(point.time))
+        at--;
+    points.splice(at, 0, point);
+    return { history: { ...history, points }, replaced: false };
+}
+/**
+ * Whether this run adds a point: only a push to the repository's default
+ * branch does. A pull request, a scheduled run or a push to another branch
+ * draws the history without changing it. The default branch is not in the
+ * environment, so it is read from the event's payload, the file at
+ * GITHUB_EVENT_PATH.
+ */
+function shouldRecord(getEnv, readFile) {
+    const event = getEnv("GITHUB_EVENT_NAME");
+    if (event === undefined || event === "") {
+        return { record: false, reason: "not running in a GitHub workflow" };
+    }
+    if (event !== "push") {
+        return { record: false, reason: `this run is for a ${event} event, not a push` };
+    }
+    const ref = getEnv("GITHUB_REF") ?? "";
+    if (!ref.startsWith("refs/heads/")) {
+        return { record: false, reason: `this push is to ${ref || "an unknown ref"}, not a branch` };
+    }
+    const branch = ref.slice("refs/heads/".length);
+    const defaultBranch = readDefaultBranch(getEnv("GITHUB_EVENT_PATH"), readFile);
+    if (defaultBranch === undefined) {
+        return { record: false, reason: "the event payload does not say which branch is the default" };
+    }
+    if (branch !== defaultBranch) {
+        return {
+            record: false,
+            reason: `this push is to ${branch}, not to the default branch (${defaultBranch})`,
+        };
+    }
+    const commit = getEnv("GITHUB_SHA") ?? "";
+    if (!SHA.test(commit)) {
+        return { record: false, reason: "GITHUB_SHA is not a commit id" };
+    }
+    return { record: true, commit };
+}
+function readDefaultBranch(path, readFile) {
+    if (path === undefined || path === "")
+        return undefined;
+    try {
+        const text = readFile(path);
+        if (text === undefined)
+            return undefined;
+        const payload = JSON.parse(text);
+        const branch = payload?.repository?.default_branch;
+        return typeof branch === "string" && branch !== "" ? branch : undefined;
+    }
+    catch {
+        return undefined;
+    }
+}
+/** Items done at a point, across all its areas. */
+function doneCount(entry) {
+    return entry.areas.reduce((sum, area) => sum + area.done.length, 0);
+}
+/** Items that count at a point, across all its areas. */
+function totalCount(entry) {
+    return entry.areas.reduce((sum, area) => sum + area.total, 0);
+}
+/** Which items became done, and which stopped being done, from one point to another. */
+function itemChanges(before, after) {
+    const was = new Set(before?.areas.flatMap((area) => area.done) ?? []);
+    const now = new Set(after.areas.flatMap((area) => area.done));
+    return {
+        gained: [...now].filter((id) => !was.has(id)),
+        lost: [...was].filter((id) => !now.has(id)),
+    };
+}
+/**
+ * The change behind the 7-day badge: items done at the newest point minus
+ * items done at the most recent point at least 7 days older. It counts items,
+ * not the percentage, so a catalog that grows does not look like lost work.
+ * Undefined with fewer than two points: one point has nothing to compare with.
+ */
+function recentChange(history) {
+    const { points } = history;
+    const latest = points.at(-1);
+    const first = points[0];
+    if (latest === undefined || first === undefined || points.length < 2)
+        return undefined;
+    const cutoff = Date.parse(latest.time) - RECENT_DAYS * DAY_MS;
+    const baseline = points.findLast((entry) => Date.parse(entry.time) <= cutoff);
+    const compared = baseline ?? first;
+    return {
+        latest,
+        baseline: compared,
+        change: doneCount(latest) - doneCount(compared),
+        fullWindow: baseline !== undefined,
+    };
+}
+/** "2026-11-30": the date part of a point's time. */
+function day(time) {
+    return time.slice(0, 10);
+}
+
+/**
+ * The 7-day badge (history-badge.svg): how many more items are done than at
+ * the most recent point at least 7 days older. Drawn like the other badges.
+ */
+/** The badge's file name inside the output folder. Area badges are badge-<id>.svg, so it cannot clash. */
+const HISTORY_BADGE_FILE = "history-badge.svg";
+/** GitHub's "success" and "danger" colours, as in the default thresholds: 4.5:1 with white text. */
+const GAIN_COLOR = "#1a7f37";
+const LOSS_COLOR = "#cf222e";
+const WINDOW_LABEL = "last 7 days";
+/**
+ * "+3 done" in green, "-1 done" in red, "no change" in grey. A history younger
+ * than 7 days is labelled "since <its first day>", so two days of work do not
+ * pass for a week; with a single point there is nothing to compare yet.
+ */
+function renderHistoryBadge(project, history) {
+    const name = cleanText(project, 80);
+    const recent = recentChange(history);
+    if (recent === undefined) {
+        return renderBadge({
+            label: WINDOW_LABEL,
+            message: "no history yet",
+            color: NO_ITEMS_COLOR,
+            title: `${name}: not enough history yet to show a change (${plural(history.points.length, "point")})`,
+        });
+    }
+    const { change, fullWindow, latest, baseline } = recent;
+    const since = day(baseline.time);
+    const period = fullWindow ? "in the last 7 days" : `since ${since}, when the history starts`;
+    const counts = `${String(doneCount(latest))} done now, ${String(doneCount(baseline))} on ${since}`;
+    const words = change > 0
+        ? `${plural(change, "more item")} done ${period}`
+        : change < 0
+            ? `${plural(-change, "fewer item")} done ${period}`
+            : `no change in items done ${period}`;
+    return renderBadge({
+        label: fullWindow ? WINDOW_LABEL : `since ${since}`,
+        message: change > 0 ? `+${String(change)} done` : change < 0 ? `${String(change)} done` : "no change",
+        color: change > 0 ? GAIN_COLOR : change < 0 ? LOSS_COLOR : NO_ITEMS_COLOR,
+        title: `${name}: ${words} (${counts})`,
+    });
+}
+
+/**
  * The progress map (progress.svg): one row per area and one cell per item,
  * coloured by its result, so the whole catalog fits in one picture. Drawn by
  * hand like the badges, with the same text measuring and escaping.
@@ -45110,19 +45292,19 @@ const MAP_FILE = "progress.svg";
 const MAX_COLUMNS = 20;
 /** Longest area title, in characters. */
 const MAX_TITLE = 32;
-const PAD = 16;
+const PAD$1 = 16;
 const CELL = 14;
 const GAP = 4;
 const STEP = CELL + GAP;
 /** Space between the title column, the cells and the counts. */
 const COLUMN_GAP = 12;
 const ROW_GAP = 8;
-const TITLE_SIZE = 15;
-const TEXT_SIZE = 13;
+const TITLE_SIZE$1 = 15;
+const TEXT_SIZE$1 = 13;
 const LEGEND_SIZE = 12;
 /** Semibold text is wider than the regular widths in the table: measure it with room to spare. */
-const SEMIBOLD = 1.08;
-const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
+const SEMIBOLD$1 = 1.08;
+const FONT_FAMILY$1 = "Verdana,DejaVu Sans,sans-serif";
 /** The legend, in this order. */
 const LEGEND = [
     { group: "done", label: "Done" },
@@ -45162,7 +45344,7 @@ const MAP_COLORS = {
         mark: "#0d1117",
     },
 };
-function rules(colors) {
+function rules$1(colors) {
     return (`.bg{fill:${colors.page};stroke:${colors.border}}` +
         `.t{fill:${colors.text}}.m{fill:${colors.muted}}` +
         `.done{fill:${colors.done}}.failed{fill:${colors.failed}}` +
@@ -45175,24 +45357,24 @@ function renderMap(catalog, result) {
     const summary = progressWords(result);
     const titles = result.areas.map((area) => cleanText(area.title, MAX_TITLE) || area.id);
     const counts = result.areas.map(countText);
-    const titleColumn = Math.ceil(Math.max(0, ...titles.map((t) => textWidth(t, TEXT_SIZE))));
-    const countColumn = Math.ceil(Math.max(0, ...counts.map((c) => textWidth(c, TEXT_SIZE))));
+    const titleColumn = Math.ceil(Math.max(0, ...titles.map((t) => textWidth(t, TEXT_SIZE$1))));
+    const countColumn = Math.ceil(Math.max(0, ...counts.map((c) => textWidth(c, TEXT_SIZE$1))));
     const widest = Math.max(1, ...result.areas.map((area) => area.items.length));
     const columns = Math.min(MAX_COLUMNS, widest);
-    const cellsX = PAD + titleColumn + COLUMN_GAP;
+    const cellsX = PAD$1 + titleColumn + COLUMN_GAP;
     const cellsWidth = columns * STEP - GAP;
     const countsRight = cellsX + cellsWidth + COLUMN_GAP + countColumn;
     const heading = `${project} · ${summary}`;
-    const headingWidth = PAD + textWidth(heading, TITLE_SIZE) * SEMIBOLD + PAD;
+    const headingWidth = PAD$1 + textWidth(heading, TITLE_SIZE$1) * SEMIBOLD$1 + PAD$1;
     const body = [];
-    let y = PAD + TITLE_SIZE + 14;
+    let y = PAD$1 + TITLE_SIZE$1 + 14;
     result.areas.forEach((area, index) => {
         const lines = Math.max(1, Math.ceil(area.items.length / columns));
         const middle = y + CELL / 2;
-        const baseline = middle + TEXT_SIZE * 0.35;
-        body.push(text(titles[index] ?? "", PAD, baseline, "t", TEXT_SIZE), text(counts[index] ?? "", countsRight, baseline, "m", TEXT_SIZE, "end"));
+        const baseline = middle + TEXT_SIZE$1 * 0.35;
+        body.push(text$1(titles[index] ?? "", PAD$1, baseline, "t", TEXT_SIZE$1), text$1(counts[index] ?? "", countsRight, baseline, "m", TEXT_SIZE$1, "end"));
         if (area.items.length === 0) {
-            body.push(text("no items", cellsX, baseline, "m", TEXT_SIZE));
+            body.push(text$1("no items", cellsX, baseline, "m", TEXT_SIZE$1));
         }
         area.items.forEach((item, at) => {
             const x = cellsX + (at % columns) * STEP;
@@ -45203,28 +45385,28 @@ function renderMap(catalog, result) {
     });
     y += 4;
     const legend = [];
-    let x = PAD;
+    let x = PAD$1;
     for (const { group, label } of LEGEND) {
         const baseline = y + CELL / 2 + LEGEND_SIZE * 0.35;
-        legend.push(shape(group, x, y), text(label, x + CELL + 6, baseline, "m", LEGEND_SIZE));
+        legend.push(shape(group, x, y), text$1(label, x + CELL + 6, baseline, "m", LEGEND_SIZE));
         x += CELL + 6 + Math.ceil(textWidth(label, LEGEND_SIZE)) + 16;
     }
-    const legendWidth = x - 16 + PAD;
-    const width = Math.ceil(Math.max(countsRight + PAD, headingWidth, legendWidth));
-    const height = y + CELL + PAD;
+    const legendWidth = x - 16 + PAD$1;
+    const width = Math.ceil(Math.max(countsRight + PAD$1, headingWidth, legendWidth));
+    const height = y + CELL + PAD$1;
     const label = escapeXml(`${project} progress map: ${summary}`);
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" ` +
             `viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${label}">`,
         `  <title>${label}</title>`,
-        `  <desc>${escapeXml(description(result))}</desc>`,
+        `  <desc>${escapeXml(description$1(result))}</desc>`,
         "  <style>",
-        `    ${rules(MAP_COLORS.light)}`,
-        `    @media (prefers-color-scheme:dark){${rules(MAP_COLORS.dark)}}`,
+        `    ${rules$1(MAP_COLORS.light)}`,
+        `    @media (prefers-color-scheme:dark){${rules$1(MAP_COLORS.dark)}}`,
         "  </style>",
         `  <rect class="bg" x="0.5" y="0.5" width="${String(width - 1)}" height="${String(height - 1)}" rx="6"/>`,
-        `  <g font-family="${FONT_FAMILY}">`,
-        `    <text x="${String(PAD)}" y="${String(PAD + TITLE_SIZE - 2)}" font-size="${String(TITLE_SIZE)}">` +
+        `  <g font-family="${FONT_FAMILY$1}">`,
+        `    <text x="${String(PAD$1)}" y="${String(PAD$1 + TITLE_SIZE$1 - 2)}" font-size="${String(TITLE_SIZE$1)}">` +
             `<tspan class="t" font-weight="600">${escapeXml(project)}</tspan>` +
             `<tspan class="m"> · ${escapeXml(summary)}</tspan></text>`,
         ...body.map((line) => `    ${line}`),
@@ -45247,7 +45429,7 @@ function countText(area) {
     return `${String(area.done)}/${String(area.total)} · ${String(area.percent)}%`;
 }
 /** What the map shows, in words, for screen readers: each area and what is not done. */
-function description(result) {
+function description$1(result) {
     return result.areas
         .map((area) => {
         const title = cleanText(area.title, MAX_TITLE) || area.id;
@@ -45266,8 +45448,8 @@ function cell(item, x, y) {
 }
 /** One cell's drawing. Outlined cells are drawn inside their box, so all four look the same size. */
 function shape(group, x, y) {
-    const box = (inset, cls) => `<rect class="${cls}" x="${num(x + inset)}" y="${num(y + inset)}" ` +
-        `width="${num(CELL - 2 * inset)}" height="${num(CELL - 2 * inset)}" rx="2"/>`;
+    const box = (inset, cls) => `<rect class="${cls}" x="${num$1(x + inset)}" y="${num$1(y + inset)}" ` +
+        `width="${num$1(CELL - 2 * inset)}" height="${num$1(CELL - 2 * inset)}" rx="2"/>`;
     switch (group) {
         case "done":
             return box(0, "done");
@@ -45275,20 +45457,183 @@ function shape(group, x, y) {
             const a = 3.5;
             const b = CELL - 3.5;
             return (box(0, "failed") +
-                `<path class="x" d="M${num(x + a)} ${num(y + a)}L${num(x + b)} ${num(y + b)}` +
-                `M${num(x + b)} ${num(y + a)}L${num(x + a)} ${num(y + b)}"/>`);
+                `<path class="x" d="M${num$1(x + a)} ${num$1(y + a)}L${num$1(x + b)} ${num$1(y + b)}` +
+                `M${num$1(x + b)} ${num$1(y + a)}L${num$1(x + a)} ${num$1(y + b)}"/>`);
         }
         case "pending":
             return box(0.75, "pending");
         // Outlined and struck through, like the "Dropped" label in the report.
         case "dropped":
             return (box(0.75, "dropped") +
-                `<path class="strike" d="M${num(x + 3.5)} ${num(y + CELL / 2)}H${num(x + CELL - 3.5)}"/>`);
+                `<path class="strike" d="M${num$1(x + 3.5)} ${num$1(y + CELL / 2)}H${num$1(x + CELL - 3.5)}"/>`);
     }
 }
-function text(content, x, y, cls, size, anchor) {
+function text$1(content, x, y, cls, size, anchor) {
     const end = anchor === undefined ? "" : ` text-anchor="${anchor}"`;
-    return (`<text class="${cls}" x="${num(x)}" y="${num(y)}" font-size="${String(size)}"${end}>` +
+    return (`<text class="${cls}" x="${num$1(x)}" y="${num$1(y)}" font-size="${String(size)}"${end}>` +
+        `${escapeXml(content)}</text>`);
+}
+function num$1(value) {
+    return String(Math.round(value * 10) / 10);
+}
+
+/**
+ * The history chart (history.svg): items done and items in the catalog over
+ * time, drawn by hand like the map. Two lines, because the percentage alone
+ * would drop every time the catalog grows and look like lost work.
+ *
+ * Each line is a step: a count holds until the next point changes it, which is
+ * what happened. Time runs to scale along the bottom, so a busy week and a
+ * quiet month look different. The colours follow the map's, light and dark.
+ */
+/** The chart's file name inside the output folder. */
+const CHART_FILE = "history.svg";
+const WIDTH = 640;
+const HEIGHT = 260;
+const PAD = 16;
+const TITLE_SIZE = 15;
+const TEXT_SIZE = 12;
+const SEMIBOLD = 1.08;
+const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
+/** Points are marked with a dot up to this many; beyond it the dots would merge into a line. */
+const MAX_DOTS = 60;
+const PLOT_TOP = PAD + TITLE_SIZE + 22;
+const LEGEND_TOP = HEIGHT - PAD - 12;
+const X_LABEL_BASELINE = LEGEND_TOP - 14;
+const PLOT_BOTTOM = X_LABEL_BASELINE - TEXT_SIZE - 6;
+function rules(colors) {
+    return (`.bg{fill:${colors.page};stroke:${colors.border}}` +
+        `.t{fill:${colors.text}}.m{fill:${colors.muted}}` +
+        `.grid{stroke:${colors.border};stroke-width:1}` +
+        `.done{fill:none;stroke:${colors.done};stroke-width:2.5;stroke-linejoin:round}` +
+        `.total{fill:none;stroke:${colors.muted};stroke-width:1.5;stroke-dasharray:5 4}` +
+        `.dot{fill:${colors.done}}`);
+}
+function renderChart(project, history) {
+    const name = cleanText(project, 40);
+    const { points } = history;
+    const done = points.map(doneCount);
+    const totals = points.map(totalCount);
+    const times = points.map((entry) => Date.parse(entry.time));
+    const { top, step } = axis(Math.max(0, ...totals));
+    const labelWidth = Math.ceil(textWidth(String(top), TEXT_SIZE));
+    const left = PAD + labelWidth + 8;
+    const right = WIDTH - PAD;
+    const first = times[0] ?? 0;
+    const span = (times.at(-1) ?? 0) - first;
+    const x = (time) => span === 0 ? (left + right) / 2 : left + ((time - first) / span) * (right - left);
+    const y = (value) => PLOT_BOTTOM - (value / top) * (PLOT_BOTTOM - PLOT_TOP);
+    const body = [];
+    for (let value = 0; value <= top; value += step) {
+        body.push(`<path class="grid" d="M${num(left)} ${num(y(value))}H${num(right)}"/>`, text(String(value), left - 8, y(value) + TEXT_SIZE * 0.35, "m", "end"));
+    }
+    if (points.length === 0) {
+        body.push(text("No points yet: one is recorded on each push to the default branch.", (left + right) / 2, (PLOT_TOP + PLOT_BOTTOM) / 2, "m", "middle"));
+    }
+    else {
+        body.push(`<path class="total" d="${stepPath(times, totals, x, y)}"/>`, `<path class="done" d="${stepPath(times, done, x, y)}"/>`);
+        const marked = points.length <= MAX_DOTS ? times.map((_, index) => index) : [times.length - 1];
+        for (const index of marked) {
+            body.push(`<circle class="dot" cx="${num(x(times[index] ?? 0))}" cy="${num(y(done[index] ?? 0))}" r="3.5"/>`);
+        }
+        body.push(...dateLabels(points.map((entry) => entry.time), left, right));
+    }
+    const legend = [
+        `<path class="done" d="M${String(PAD)} ${String(LEGEND_TOP + 6)}h18"/>`,
+        text("Items done", PAD + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
+    ];
+    const second = PAD + 24 + Math.ceil(textWidth("Items done", TEXT_SIZE)) + 20;
+    legend.push(`<path class="total" d="M${String(second)} ${String(LEGEND_TOP + 6)}h18"/>`, text("Items in the catalog", second + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"));
+    const summary = summaryWords(history);
+    const label = escapeXml(`${name} progress history: ${summary}`);
+    const heading = `${name} · progress history`;
+    const width = Math.max(WIDTH, Math.ceil(PAD + textWidth(heading, TITLE_SIZE) * SEMIBOLD + PAD));
+    return [
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" ` +
+            `viewBox="0 0 ${String(width)} ${String(HEIGHT)}" role="img" aria-label="${label}">`,
+        `  <title>${label}</title>`,
+        `  <desc>${escapeXml(description(history))}</desc>`,
+        "  <style>",
+        `    ${rules(MAP_COLORS.light)}`,
+        `    @media (prefers-color-scheme:dark){${rules(MAP_COLORS.dark)}}`,
+        "  </style>",
+        `  <rect class="bg" x="0.5" y="0.5" width="${String(width - 1)}" height="${String(HEIGHT - 1)}" rx="6"/>`,
+        `  <g font-family="${FONT_FAMILY}">`,
+        `    <text x="${String(PAD)}" y="${String(PAD + TITLE_SIZE - 2)}" font-size="${String(TITLE_SIZE)}">` +
+            `<tspan class="t" font-weight="600">${escapeXml(name)}</tspan>` +
+            `<tspan class="m"> · progress history</tspan></text>`,
+        ...body.map((line) => `    ${line}`),
+        ...legend.map((line) => `    ${line}`),
+        "  </g>",
+        "</svg>",
+        "",
+    ].join("\n");
+}
+/** "11 of 16 items done on 2026-11-30, 5 points since 2026-11-23", or "no points yet". */
+function summaryWords(history) {
+    const first = history.points[0];
+    const last = history.points.at(-1);
+    if (first === undefined || last === undefined)
+        return "no points yet";
+    const now = `${String(doneCount(last))} of ${plural(totalCount(last), "item")} done on ${day(last.time)}`;
+    return history.points.length === 1
+        ? `${now}, the first point`
+        : `${now}, ${plural(history.points.length, "point")} since ${day(first.time)}`;
+}
+/** The chart in words, for screen readers. */
+function description(history) {
+    const first = history.points[0];
+    const last = history.points.at(-1);
+    if (first === undefined || last === undefined)
+        return "No points have been recorded yet.";
+    if (first === last) {
+        return `One point, on ${day(first.time)}: ${String(doneCount(first))} of ${plural(totalCount(first), "item")} done.`;
+    }
+    return (`Items done went from ${String(doneCount(first))} on ${day(first.time)} to ` +
+        `${String(doneCount(last))} on ${day(last.time)}, and items in the catalog from ` +
+        `${String(totalCount(first))} to ${String(totalCount(last))}.`);
+}
+/**
+ * The top of the vertical axis and the distance between its lines: a round
+ * step (1, 2, 5, 10, 20, 50…) that gives at most five lines above zero.
+ */
+function axis(max) {
+    const target = Math.max(1, max);
+    for (let magnitude = 1; magnitude <= 1e9; magnitude *= 10) {
+        for (const base of [1, 2, 5]) {
+            const step = base * magnitude;
+            if (Math.ceil(target / step) <= 5)
+                return { top: Math.ceil(target / step) * step, step };
+        }
+    }
+    return { top: target, step: target };
+}
+/** A line that holds each value until the next point: across, then up or down if it changed. */
+function stepPath(times, values, x, y) {
+    return times
+        .map((time, index) => {
+        const value = values[index] ?? 0;
+        if (index === 0)
+            return `M${num(x(time))} ${num(y(value))}`;
+        const across = `H${num(x(time))}`;
+        return value === values[index - 1] ? across : `${across}V${num(y(value))}`;
+    })
+        .join("");
+}
+/** The first and last day under the chart, or one day in the middle when they are the same. */
+function dateLabels(times, left, right) {
+    const first = day(times[0] ?? "");
+    const last = day(times.at(-1) ?? "");
+    if (first === last)
+        return [text(first, (left + right) / 2, X_LABEL_BASELINE, "m", "middle")];
+    return [
+        text(first, left, X_LABEL_BASELINE, "m"),
+        text(last, right, X_LABEL_BASELINE, "m", "end"),
+    ];
+}
+function text(content, x, y, cls, anchor) {
+    const align = anchor === undefined ? "" : ` text-anchor="${anchor}"`;
+    return (`<text class="${cls}" x="${num(x)}" y="${num(y)}" font-size="${String(TEXT_SIZE)}"${align}>` +
         `${escapeXml(content)}</text>`);
 }
 function num(value) {
@@ -45309,7 +45654,7 @@ function num(value) {
 /** The report's file name inside the output folder. */
 const REPORT_FILE = "progress.html";
 /** Where people can find the action that wrote the report. */
-const HOME = "https://github.com/zxxdev/roadmap-badges";
+const HOME$1 = "https://github.com/zxxdev/roadmap-badges";
 /**
  * No scripts, no fonts, no requests to other sites: only the inline styles and
  * images from the same folder. "base-uri" and "form-action" close the two
@@ -45317,11 +45662,11 @@ const HOME = "https://github.com/zxxdev/roadmap-badges";
  */
 const CONTENT_SECURITY_POLICY = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 /** Text from the catalog or a report, ready for the page: cleaned, cut and escaped. */
-function h(text, max = 300) {
+function h$1(text, max = 300) {
     return escapeXml(cleanText(text, max));
 }
 function renderReport(catalog, result, options) {
-    const project = h(catalog.project, 100);
+    const project = h$1(catalog.project, 100);
     const dropped = result.areas.reduce((sum, area) => sum + area.dropped, 0);
     const { source } = options;
     const meta = [];
@@ -45332,6 +45677,8 @@ function renderReport(catalog, result, options) {
             meta.push(`<a href="${escapeXml(run)}">workflow run</a>`);
     }
     meta.push(`${plural(result.tests.length, "test")} in the reports`);
+    if (options.history === true)
+        meta.push('<a href="history.html">history</a>');
     const lead = `<strong>${escapeXml(progressWords(result))}</strong>` +
         (dropped > 0 ? `, and ${String(dropped)} dropped` : "") +
         ".";
@@ -45360,7 +45707,7 @@ function renderReport(catalog, result, options) {
         ...result.areas.map((area) => areaSection(area, options)),
         orphansSection(result),
         "</main>",
-        `<footer>Made with <a href="${HOME}">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass.</footer>`,
+        `<footer>Made with <a href="${HOME$1}">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass.</footer>`,
         "</body>",
         "</html>",
         "",
@@ -45375,7 +45722,7 @@ function areasTable(result) {
         const bar = area.percent === null
             ? ""
             : `<span class="bar" aria-hidden="true"><span style="width:${String(area.percent)}%"></span></span>`;
-        return (`<tr><th scope="row"><a href="#area-${area.id}">${h(area.title, 100)}</a></th>` +
+        return (`<tr><th scope="row"><a href="#area-${area.id}">${h$1(area.title, 100)}</a></th>` +
             `<td class="num">${String(area.done)}</td><td class="num">${String(area.total)}</td>` +
             `<td class="progress">${bar}<span>${percent}</span></td></tr>`);
     });
@@ -45396,7 +45743,7 @@ function areaSection(area, options) {
     const rows = area.items.map((item) => itemRow(item, options));
     return [
         `<section id="area-${area.id}" aria-labelledby="title-${area.id}">`,
-        `<h2 id="title-${area.id}">${h(area.title, 100)} <span class="count">${count}</span></h2>`,
+        `<h2 id="title-${area.id}">${h$1(area.title, 100)} <span class="count">${count}</span></h2>`,
         rows.length === 0
             ? '<p class="empty">This area has no items yet.</p>'
             : [
@@ -45414,9 +45761,9 @@ function itemRow(item, options) {
     // that it is marked as not done by hand.
     const reason = item.status === "dropped" ? (item.dropped ?? "") : item.status === "not-done" ? why(item) : "";
     return (`<tr id="item-${item.id}">` +
-        `<td><code>${item.id}</code><span class="title">${h(item.title)}</span></td>` +
+        `<td><code>${item.id}</code><span class="title">${h$1(item.title)}</span></td>` +
         `<td><span class="pill ${group}">${STATUS_LABELS[item.status]}</span>` +
-        (reason === "" ? "" : `<span class="why">${h(reason)}</span>`) +
+        (reason === "" ? "" : `<span class="why">${h$1(reason)}</span>`) +
         "</td>" +
         `<td>${testsCell(item, options)}</td></tr>`);
 }
@@ -45437,7 +45784,7 @@ function testsCell(item, options) {
     const others = item.tests.filter((test) => test.status === "passed" || test.status === "skipped");
     const shown = [
         ...failing.map((test) => testLine(test, options)),
-        ...item.missing.map((selector) => `<li><span class="test missing">Not found</span> <span class="name">${h(selector.name)}</span></li>`),
+        ...item.missing.map((selector) => `<li><span class="test missing">Not found</span> <span class="name">${h$1(selector.name)}</span></li>`),
     ];
     const rest = others.map((test) => testLine(test, options));
     const count = shown.length + rest.length;
@@ -45468,7 +45815,7 @@ function testLine(test, options) {
         notes.push(`ran ${String(test.runs)} times`);
     const note = notes.length > 0 ? ` <span class="note">(${notes.join(", ")})</span>` : "";
     return (`<li><span class="test ${test.status}">${TEST_STATUS_LABELS[test.status]}</span> ` +
-        `<span class="name">${h(test.name)}</span>${note}` +
+        `<span class="name">${h$1(test.name)}</span>${note}` +
         `${fileLink(test.classname, options)}</li>`);
 }
 /** The test's file as a link when its classname is a file in the repository; else the classname as text. */
@@ -45477,14 +45824,14 @@ function fileLink(classname, { source, isFile }) {
         return "";
     const path = relativeFilePath(classname);
     if (source !== undefined && path !== undefined && isFile(path)) {
-        return ` <a class="file" href="${escapeXml(fileUrl(source, path))}">${h(path, 200)}</a>`;
+        return ` <a class="file" href="${escapeXml(fileUrl(source, path))}">${h$1(path, 200)}</a>`;
     }
-    return ` <span class="file">${h(classname, 200)}</span>`;
+    return ` <span class="file">${h$1(classname, 200)}</span>`;
 }
 function orphansSection(result) {
     if (result.orphans.length === 0)
         return "";
-    const rows = result.orphans.map(({ tag, tests }) => `<li><code>@${tag}</code> in ${tests.map((test) => `<span class="name">${h(test.name)}</span>`).join(", ")}</li>`);
+    const rows = result.orphans.map(({ tag, tests }) => `<li><code>@${tag}</code> in ${tests.map((test) => `<span class="name">${h$1(test.name)}</span>`).join(", ")}</li>`);
     return [
         '<section aria-labelledby="orphans">',
         '<h2 id="orphans">Tags that match no item</h2>',
@@ -45495,7 +45842,7 @@ function orphansSection(result) {
 }
 /**
  * GitHub's colours, light and dark. The status colours keep at least 4.5:1
- * contrast with their background, for text.
+ * contrast with their background, for text. The history page uses them too.
  */
 const STYLE = `
 :root{--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--link:#0969da;
@@ -45557,12 +45904,333 @@ footer{max-width:1000px;margin:0 auto;padding:24px 16px 48px;font-size:13px;bord
     .replace(/\n/g, "");
 
 /**
+ * The history file (history.json): one point per recorded run, oldest first.
+ * Each point says when it was recorded, for which commit, and which items were
+ * done in each area. Keeping the ids, not just the counts, makes it possible to
+ * say what changed between two points.
+ *
+ * The file is the only state the action keeps, so reading it is strict: a file
+ * that is not valid JSON, does not match the schema or was written by a newer
+ * version is an error, never a reason to start again. Losing the history would
+ * be worse than a red build (docs/adr/0007).
+ */
+/** The history's file name inside the output folder. */
+const HISTORY_FILE = "history.json";
+/** The format this version writes, and the newest one it can read. */
+const SCHEMA_VERSION = 1;
+/**
+ * A history this big is refused rather than read. At a few hundred bytes per
+ * point that is tens of thousands of pushes; anything larger is not a history.
+ */
+const MAX_HISTORY_CHARS = 50 * 1024 * 1024;
+/** Above this many points the action warns that the file keeps growing. */
+const LARGE_HISTORY = 10_000;
+const id = string$1()
+    .max(64, { error: "must be an item or area id of at most 64 characters" })
+    .regex(ID_PATTERN, { error: 'must be an id: lowercase letters and digits joined by "." or "-"' });
+const areaPoint = strictObject({
+    id,
+    total: int$2({ error: "must be a whole number" }).min(0, { error: "must not be negative" }),
+    done: array(id),
+})
+    .superRefine((area, ctx) => {
+    if (new Set(area.done).size !== area.done.length) {
+        ctx.addIssue({ code: "custom", path: ["done"], message: "lists an item more than once" });
+    }
+    if (area.done.length > area.total) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["done"],
+            message: `lists ${String(area.done.length)} items done, more than the area's total (${String(area.total)})`,
+        });
+    }
+});
+const point = strictObject({
+    time: datetime({ error: 'must be a UTC time such as "2026-11-30T09:15:00Z"' }),
+    commit: string$1().regex(SHA, { error: "must be a commit id: 40 or 64 lowercase hex digits" }),
+    areas: array(areaPoint),
+})
+    .superRefine((value, ctx) => {
+    const ids = value.areas.map((area) => area.id);
+    if (new Set(ids).size !== ids.length) {
+        ctx.addIssue({ code: "custom", path: ["areas"], message: "lists an area more than once" });
+    }
+});
+const historySchema = strictObject({
+    schemaVersion: literal(SCHEMA_VERSION),
+    points: array(point),
+})
+    .superRefine((history, ctx) => {
+    const commits = new Set();
+    history.points.forEach((current, index) => {
+        if (commits.has(current.commit)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["points", index, "commit"],
+                message: "has a point already: each commit has one point",
+            });
+        }
+        commits.add(current.commit);
+        const previous = history.points[index - 1];
+        if (previous !== undefined && Date.parse(current.time) < Date.parse(previous.time)) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["points", index, "time"],
+                message: "is earlier than the point before it: points must be in time order",
+            });
+        }
+    });
+});
+/** A history with no points, for the first run. */
+function emptyHistory() {
+    return { schemaVersion: SCHEMA_VERSION, points: [] };
+}
+const MIGRATIONS = {};
+/** Reads and checks the text of a history file. It never throws for bad input. */
+function parseHistory(text) {
+    if (text.length > MAX_HISTORY_CHARS) {
+        return fail(`is larger than ${String(MAX_HISTORY_CHARS / 1024 / 1024)} MB`);
+    }
+    let data;
+    try {
+        data = JSON.parse(text);
+    }
+    catch (error) {
+        return fail(`is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (typeof data !== "object" || data === null || Array.isArray(data)) {
+        return fail("is not a roadmap-badges history: it is not a JSON object");
+    }
+    const migrated = migrate(data, SCHEMA_VERSION, MIGRATIONS);
+    if (!migrated.ok)
+        return migrated;
+    const result = historySchema.safeParse(migrated.data);
+    if (result.success)
+        return { ok: true, history: result.data };
+    return {
+        ok: false,
+        errors: result.error.issues.map((issue) => {
+            const path = issue.path.filter((key) => typeof key !== "symbol");
+            return path.length === 0 ? issue.message : `${fieldName(path)}: ${issue.message}`;
+        }),
+    };
+}
+/**
+ * Brings a file up to `version` by applying each migration in turn. A file
+ * from a newer version is refused: this version cannot know what it means, and
+ * rewriting it in the old format would lose whatever the newer one added.
+ */
+function migrate(data, version, migrations) {
+    const found = data.schemaVersion;
+    if (found === undefined) {
+        return fail("is not a roadmap-badges history: it has no schemaVersion");
+    }
+    if (typeof found !== "number" || !Number.isInteger(found) || found < 1) {
+        return fail(`schemaVersion: must be a whole number from 1, not ${JSON.stringify(found)}`);
+    }
+    if (found > version) {
+        return fail(`was written by a newer version of roadmap-badges (schema version ${String(found)}; ` +
+            `this version reads up to ${String(version)}). Update the action.`);
+    }
+    let current = data;
+    for (let from = found; from < version; from++) {
+        const step = migrations[from];
+        if (step === undefined) {
+            return fail(`schemaVersion: no migration from version ${String(from)}`);
+        }
+        current = { ...step(current), schemaVersion: from + 1 };
+    }
+    return { ok: true, data: current };
+}
+function fail(message) {
+    return { ok: false, errors: [message] };
+}
+/**
+ * The file's text: one point per line, so that recording a point adds one
+ * line to the diff of the Pages branch. Keys keep the schema's order.
+ */
+function serializeHistory(history) {
+    const lines = history.points.map((entry) => `    ${JSON.stringify(entry)}`);
+    const points = lines.length === 0 ? "[]" : `[\n${lines.join(",\n")}\n  ]`;
+    return `{\n  "schemaVersion": ${String(history.schemaVersion)},\n  "points": ${points}\n}\n`;
+}
+
+/**
+ * The history page (history.html): the chart, then the same information as
+ * text, for anyone who cannot see the chart. One table per area with its change
+ * over the last 7 days, and one row per point with what changed since the point
+ * before. Built like the report: one page, no scripts, every text escaped.
+ */
+/** The page's file name inside the output folder. */
+const HISTORY_PAGE_FILE = "history.html";
+/** The newest points shown at once; older ones are folded away. */
+const SHOWN_POINTS = 30;
+const HOME = "https://github.com/zxxdev/roadmap-badges";
+const EXTRA_STYLE = ".points td{white-space:nowrap}.points td.changes{white-space:normal;min-width:16em}" +
+    ".changes .why{margin:0}.changes .why+.why{margin-top:4px}.up{color:var(--done)}.down{color:var(--failed)}";
+function h(text, max = 300) {
+    return escapeXml(cleanText(text, max));
+}
+function renderHistoryPage(catalog, history, options) {
+    const project = h(catalog.project, 100);
+    const latest = history.points.at(-1);
+    const first = history.points[0];
+    const recent = recentChange(history);
+    let lead = "No points yet. One is recorded on each push to the default branch.";
+    if (latest !== undefined) {
+        lead =
+            `<strong>${String(doneCount(latest))} of ${plural(totalCount(latest), "item")} done</strong> ` +
+                `at the latest point` +
+                (recent === undefined
+                    ? ""
+                    : `; ${signed(recent.change)} ${recent.fullWindow ? "in the last 7 days" : `since ${day(recent.baseline.time)}`}`) +
+                ".";
+    }
+    const meta = [
+        first === undefined
+            ? "0 points"
+            : `${plural(history.points.length, "point")} since ${day(first.time)}`,
+        `<a href="${REPORT_FILE}">full report</a>`,
+        `<a href="${HISTORY_FILE}">${HISTORY_FILE}</a>`,
+    ];
+    return [
+        "<!doctype html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
+        '<meta name="referrer" content="no-referrer">',
+        '<meta name="color-scheme" content="light dark">',
+        `<title>${project} history</title>`,
+        `<style>${STYLE}${EXTRA_STYLE}</style>`,
+        "</head>",
+        "<body>",
+        "<main>",
+        "<header>",
+        '<p class="eyebrow">Progress history</p>',
+        `<h1>${project}</h1>`,
+        `<p class="lead">${lead}</p>`,
+        `<p class="meta">${meta.join(" · ")}</p>`,
+        "</header>",
+        `<figure class="map"><img src="${CHART_FILE}" alt="Chart of the items done and the items in the catalog over time. The tables below give the same information."></figure>`,
+        areasSection(catalog, latest, recent),
+        pointsSection(history, options),
+        "</main>",
+        `<footer>Made with <a href="${HOME}">roadmap-badges</a>. A point is recorded on each push to the default branch; a re-run on the same commit replaces its point.</footer>`,
+        "</body>",
+        "</html>",
+        "",
+    ]
+        .filter((line) => line !== "")
+        .join("\n")
+        .concat("\n");
+}
+function areasSection(catalog, latest, recent) {
+    if (latest === undefined)
+        return "";
+    const changeHeader = recent === undefined
+        ? ""
+        : `<th scope="col" class="num">${recent.fullWindow ? "Last 7 days" : `Since ${day(recent.baseline.time)}`}</th>`;
+    const rows = catalog.areas.map((area) => {
+        const now = latest.areas.find((entry) => entry.id === area.id);
+        const before = recent?.baseline.areas.find((entry) => entry.id === area.id);
+        const cells = now === undefined
+            ? '<td class="num">–</td><td class="num">–</td>'
+            : `<td class="num">${String(now.done.length)}</td><td class="num">${String(now.total)}</td>`;
+        const change = recent === undefined
+            ? ""
+            : `<td class="num">${now === undefined ? "–" : signedCell(now.done.length - (before?.done.length ?? 0))}</td>`;
+        return `<tr><th scope="row">${h(area.title, 100)}</th>${cells}${change}</tr>`;
+    });
+    return [
+        '<section aria-labelledby="areas">',
+        '<h2 id="areas">Areas at the latest point</h2>',
+        '<div class="scroll"><table class="areas">',
+        `<thead><tr><th scope="col">Area</th><th scope="col" class="num">Done</th><th scope="col" class="num">Items</th>${changeHeader}</tr></thead>`,
+        `<tbody>${rows.join("")}</tbody>`,
+        "</table></div>",
+        "</section>",
+    ].join("\n");
+}
+function pointsSection(history, options) {
+    if (history.points.length === 0)
+        return "";
+    // Newest first, each with the point recorded before it.
+    const rows = history.points
+        .map((entry, index) => pointRow(entry, history.points[index - 1], index === 0, options))
+        .reverse();
+    const shown = rows.slice(0, SHOWN_POINTS);
+    const older = rows.slice(SHOWN_POINTS);
+    return [
+        '<section aria-labelledby="points">',
+        '<h2 id="points">Points</h2>',
+        pointsTable(shown),
+        older.length === 0
+            ? ""
+            : `<details><summary>${plural(older.length, "older point")}</summary>\n${pointsTable(older)}\n</details>`,
+        "</section>",
+    ]
+        .filter((line) => line !== "")
+        .join("\n");
+}
+function pointsTable(rows) {
+    return [
+        '<div class="scroll"><table class="points">',
+        '<thead><tr><th scope="col">Recorded (UTC)</th><th scope="col">Commit</th><th scope="col" class="num">Done</th><th scope="col" class="num">Items</th><th scope="col" class="num">Progress</th><th scope="col">Change from the point before</th></tr></thead>',
+        `<tbody>\n${rows.join("\n")}\n</tbody>`,
+        "</table></div>",
+    ].join("\n");
+}
+function pointRow(entry, before, isFirst, { source }) {
+    const done = doneCount(entry);
+    const total = totalCount(entry);
+    const percent = total === 0 ? "–" : `${String(Math.floor((done / total) * 100))}%`;
+    // The commit id is checked by the history's schema: hexadecimal digits only.
+    const short = `<code>${entry.commit.slice(0, 7)}</code>`;
+    const commit = source === undefined
+        ? short
+        : `<a href="${escapeXml(`${repositoryUrl(source)}/commit/${entry.commit}`)}">${short}</a>`;
+    return (`<tr><td>${escapeXml(entry.time.slice(0, 16).replace("T", " "))}</td><td>${commit}</td>` +
+        `<td class="num">${String(done)}</td><td class="num">${String(total)}</td>` +
+        `<td class="num">${percent}</td><td class="changes">${changes(before, entry, isFirst)}</td></tr>`);
+}
+function changes(before, entry, isFirst) {
+    if (isFirst)
+        return '<span class="none">First point</span>';
+    const { gained, lost } = itemChanges(before, entry);
+    if (gained.length === 0 && lost.length === 0)
+        return '<span class="none">No change</span>';
+    const list = (ids) => ids.map((id) => `<code>${escapeXml(id)}</code>`).join(", ");
+    return [
+        gained.length > 0 ? `<span class="why up">Newly done: ${list(gained)}</span>` : "",
+        lost.length > 0 ? `<span class="why down">No longer done: ${list(lost)}</span>` : "",
+    ].join("");
+}
+/** "+3", "-1" or "0", in words a screen reader reads right. */
+function signed(change) {
+    if (change > 0)
+        return `${plural(change, "more item")} done`;
+    if (change < 0)
+        return `${plural(-change, "fewer item")} done`;
+    return "no change in items done";
+}
+function signedCell(change) {
+    if (change > 0)
+        return `<span class="up">+${String(change)}</span>`;
+    if (change < 0)
+        return `<span class="down">${String(change)}</span>`;
+    return "0";
+}
+
+/**
  * The action's logic, kept apart from the GitHub Actions toolkit so it can be
  * tested with a fake runner: index.ts passes the real one.
  *
  * It reads the catalog and the JUnit reports, decides which items are done,
  * draws the badges, the progress map and the HTML report, and reports the
- * progress of each area.
+ * progress of each area. With a history file, it also adds this run's point
+ * and draws the history.
  */
 const DEFAULT_CATALOG = "progress.yml";
 const DEFAULT_OUTPUT = "roadmap-badges";
@@ -45590,6 +46258,15 @@ async function run(runner) {
         const reports = await readReports(runner, patterns);
         if (reports === undefined)
             return;
+        // Read before anything is written: a history that cannot be read fails the
+        // step here, and the file is never overwritten.
+        const historyPath = runner.getInput("history").trim();
+        let history;
+        if (historyPath !== "") {
+            history = await readHistory(runner, historyPath);
+            if (history === undefined)
+                return;
+        }
         const result = evaluate(catalog, reports.cases);
         for (const { tag, tests } of result.orphans) {
             const message = orphanMessage(tag, tests);
@@ -45610,14 +46287,23 @@ async function run(runner) {
             runner.writeFile(posix.join(output, badge.name), badge.svg);
         runner.writeFile(posix.join(output, MAP_FILE), renderMap(catalog, result));
         const source = sourceFromEnv((name) => runner.getEnv(name));
-        runner.writeFile(posix.join(output, REPORT_FILE), renderReport(catalog, result, { source, isFile: (file) => runner.isFile(file) }));
+        runner.writeFile(posix.join(output, REPORT_FILE), renderReport(catalog, result, {
+            source,
+            isFile: (file) => runner.isFile(file),
+            history: history !== undefined,
+        }));
         const folder = `${output.replace(/[\\/]+$/, "")}/`;
         runner.info(`roadmap-badges: wrote ${plural(badges.length, "badge")}, ${MAP_FILE} and ` +
             `${REPORT_FILE} to ${folder}.`);
         runner.setOutput("output", output);
+        let historyNote = "";
+        if (history !== undefined) {
+            historyNote = writeHistory(runner, { catalog, result, history, output, folder });
+        }
         await runner.addSummary(summary(path, catalog, result, reports.files) +
             `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
-            `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n`);
+            `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n` +
+            historyNote);
         if (strict && result.orphans.length > 0) {
             runner.setFailed(`roadmap-badges: ${plural(result.orphans.length, "tag")} in test names ` +
                 `${result.orphans.length === 1 ? "matches" : "match"} no item, and "strict" is on.`);
@@ -45714,6 +46400,78 @@ async function readReports(runner, patterns) {
         problems.map((problem) => `- ${codeSpan(problem)}`).join("\n") +
         "\n");
     return undefined;
+}
+/**
+ * Reads the history that an earlier run wrote. No file means the first run, so
+ * the history starts empty. A file that cannot be read, does not match the
+ * schema or comes from a newer version fails the step and returns undefined,
+ * before anything is written: losing the history would be worse than a red
+ * build.
+ */
+async function readHistory(runner, path) {
+    const text = runner.readFile(path);
+    if (text === undefined) {
+        runner.info(`roadmap-badges: no history at ${path} yet: starting a new one.`);
+        return emptyHistory();
+    }
+    const read = parseHistory(text);
+    if (read.ok) {
+        const points = read.history.points.length;
+        runner.info(`roadmap-badges: read the history at ${path}: ${plural(points, "point")}.`);
+        if (points > LARGE_HISTORY) {
+            runner.warning(`roadmap-badges: the history at ${path} has ${plural(points, "point")}. ` +
+                "It grows by one point per push to the default branch, and nothing trims it yet.");
+        }
+        return read.history;
+    }
+    const lines = read.errors.map((error) => `${path}: ${error}`);
+    for (const line of lines)
+        runner.error(`roadmap-badges: ${line}`);
+    const count = plural(read.errors.length, "problem");
+    runner.setFailed(`roadmap-badges: the history at ${path} has ${count}. It was left as it is, and nothing was written.`);
+    await runner.addSummary(`${HEADING}The history at ${codeSpan(path)} has ${count}, so it was left as it is and ` +
+        `nothing was written:\n\n${lines.map((line) => `- ${codeSpan(line)}`).join("\n")}\n`);
+    return undefined;
+}
+/**
+ * Adds this run's point when it is a push to the default branch, then writes
+ * the history, its chart, its page and the 7-day badge. Returns the lines for
+ * the job summary.
+ */
+function writeHistory(runner, { catalog, result, history, output, folder }) {
+    const decision = shouldRecord((name) => runner.getEnv(name), (file) => runner.readFile(file));
+    let updated = history;
+    let note;
+    if (decision.record) {
+        const point = pointFromEvaluation(result, decision.commit, runner.now());
+        const recorded = recordPoint(history, point);
+        updated = recorded.history;
+        const commit = decision.commit.slice(0, 7);
+        note = recorded.replaced
+            ? `replaced the point for ${commit}, which a run on the same commit had recorded`
+            : `added a point for ${commit}`;
+    }
+    else {
+        note = `added no point: ${decision.reason}`;
+    }
+    runner.info(`roadmap-badges: history: ${note}.`);
+    const source = sourceFromEnv((name) => runner.getEnv(name));
+    runner.writeFile(posix.join(output, HISTORY_FILE), serializeHistory(updated));
+    runner.writeFile(posix.join(output, CHART_FILE), renderChart(catalog.project, updated));
+    runner.writeFile(posix.join(output, HISTORY_PAGE_FILE), renderHistoryPage(catalog, updated, { source }));
+    runner.writeFile(posix.join(output, HISTORY_BADGE_FILE), renderHistoryBadge(catalog.project, updated));
+    runner.info(`roadmap-badges: wrote ${HISTORY_FILE}, ${CHART_FILE}, ${HISTORY_PAGE_FILE} and ` +
+        `${HISTORY_BADGE_FILE} to ${folder}.`);
+    runner.setOutput("history-points", String(updated.points.length));
+    runner.setOutput("history-recorded", String(decision.record));
+    const recent = recentChange(updated);
+    const change = recent === undefined
+        ? ""
+        : ` Items done ${recent.fullWindow ? "in the last 7 days" : `since ${recent.baseline.time.slice(0, 10)}`}: ` +
+            `${recent.change > 0 ? "+" : ""}${String(recent.change)}.`;
+    return (`\n**History**: ${summaryWords(updated)}. This run ${tableCell(note)}.${change} ` +
+        `The history (${codeSpan(HISTORY_FILE)}), its chart, its page and the 7-day badge were ` +
+        `written to ${codeSpan(folder)}.\n`);
 }
 /** Items that count towards the total, and dropped items, which do not. */
 function countItems(catalog) {
@@ -45861,6 +46619,7 @@ await run({
         writeFileSync(path, text, "utf8");
     },
     getEnv: (name) => process.env[name],
+    now: () => new Date(),
     setFailed: (message) => {
         setFailed(message);
     },
