@@ -45243,34 +45243,40 @@ const HISTORY_BADGE_FILE = "history-badge.svg";
 /** GitHub's "success" and "danger" colours, as in the default thresholds: 4.5:1 with white text. */
 const GAIN_COLOR = "#1a7f37";
 const LOSS_COLOR = "#cf222e";
-const WINDOW_LABEL = "last 7 days";
 /**
- * "+3 done" in green, "-1 done" in red, "no change" in grey. A history younger
- * than 7 days is labelled "since <its first day>", so two days of work do not
- * pass for a week; with a single point there is nothing to compare yet.
+ * "+3 done" in green, "-1 done" in red, "no change" in grey. The window ends at
+ * the newest point, not today: the badge is only redrawn on a push, so it says
+ * "7 days to <that day>" rather than "last 7 days", and a project that stopped
+ * does not keep showing an old week as this one. A history younger than 7 days
+ * is labelled "since <its first day>", so two days of work do not pass for a
+ * week; with a single point there is nothing to compare yet.
  */
 function renderHistoryBadge(project, history) {
     const name = cleanText(project, 80);
     const recent = recentChange(history);
     if (recent === undefined) {
+        const count = history.points.length;
         return renderBadge({
-            label: WINDOW_LABEL,
-            message: "no history yet",
+            label: "7-day change",
+            message: count === 0 ? "no points yet" : `${plural(count, "point")} so far`,
             color: NO_ITEMS_COLOR,
-            title: `${name}: not enough history yet to show a change (${plural(history.points.length, "point")})`,
+            title: `${name}: nothing to compare yet (${plural(count, "point")})`,
         });
     }
     const { change, fullWindow, latest, baseline } = recent;
     const since = day(baseline.time);
-    const period = fullWindow ? "in the last 7 days" : `since ${since}, when the history starts`;
-    const counts = `${String(doneCount(latest))} done now, ${String(doneCount(baseline))} on ${since}`;
+    const until = day(latest.time);
+    const period = fullWindow
+        ? `in the 7 days up to ${until}`
+        : `since ${since}, when the history starts`;
+    const counts = `${String(doneCount(latest))} done on ${until}, ${String(doneCount(baseline))} on ${since}`;
     const words = change > 0
         ? `${plural(change, "more item")} done ${period}`
         : change < 0
             ? `${plural(-change, "fewer item")} done ${period}`
             : `no change in items done ${period}`;
     return renderBadge({
-        label: fullWindow ? WINDOW_LABEL : `since ${since}`,
+        label: fullWindow ? `7 days to ${until}` : `since ${since}`,
         message: change > 0 ? `+${String(change)} done` : change < 0 ? `${String(change)} done` : "no change",
         color: change > 0 ? GAIN_COLOR : change < 0 ? LOSS_COLOR : NO_ITEMS_COLOR,
         title: `${name}: ${words} (${counts})`,
@@ -45399,7 +45405,7 @@ function renderMap(catalog, result) {
         `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" ` +
             `viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${label}">`,
         `  <title>${label}</title>`,
-        `  <desc>${escapeXml(description$1(result))}</desc>`,
+        `  <desc>${escapeXml(description(result))}</desc>`,
         "  <style>",
         `    ${rules$1(MAP_COLORS.light)}`,
         `    @media (prefers-color-scheme:dark){${rules$1(MAP_COLORS.dark)}}`,
@@ -45429,7 +45435,7 @@ function countText(area) {
     return `${String(area.done)}/${String(area.total)} · ${String(area.percent)}%`;
 }
 /** What the map shows, in words, for screen readers: each area and what is not done. */
-function description$1(result) {
+function description(result) {
     return result.areas
         .map((area) => {
         const title = cleanText(area.title, MAX_TITLE) || area.id;
@@ -45488,11 +45494,12 @@ function num$1(value) {
  */
 /** The chart's file name inside the output folder. */
 const CHART_FILE = "history.svg";
-const WIDTH = 640;
+const WIDTH = 480;
 const HEIGHT = 260;
 const PAD = 16;
 const TITLE_SIZE = 15;
-const TEXT_SIZE = 12;
+/** 13 px at 480 px wide: still about 9 px when a phone shrinks the chart to its width. */
+const TEXT_SIZE = 13;
 const SEMIBOLD = 1.08;
 const FONT_FAMILY = "Verdana,DejaVu Sans,sans-serif";
 /** Points are marked with a dot up to this many; beyond it the dots would merge into a line. */
@@ -45528,31 +45535,44 @@ function renderChart(project, history) {
         body.push(`<path class="grid" d="M${num(left)} ${num(y(value))}H${num(right)}"/>`, text(String(value), left - 8, y(value) + TEXT_SIZE * 0.35, "m", "end"));
     }
     if (points.length === 0) {
-        body.push(text("No points yet: one is recorded on each push to the default branch.", (left + right) / 2, (PLOT_TOP + PLOT_BOTTOM) / 2, "m", "middle"));
+        body.push(text("No points yet: one per push to the default branch.", (left + right) / 2, (PLOT_TOP + PLOT_BOTTOM) / 2, "m", "middle"));
     }
     else {
-        body.push(`<path class="total" d="${stepPath(times, totals, x, y)}"/>`, `<path class="done" d="${stepPath(times, done, x, y)}"/>`);
+        // With every point at one moment (a single point) a step line has no
+        // length and would not show: draw a short stroke at the value instead.
+        const line = (values) => span === 0
+            ? `M${num(x(first) - 12)} ${num(y(values.at(-1) ?? 0))}h24`
+            : stepPath(times, values, x, y);
+        // The catalog's line goes over the done line, so its dashes still show
+        // when everything is done and the two lines meet.
+        body.push(`<path class="done" d="${line(done)}"/>`, `<path class="total" d="${line(totals)}"/>`);
         const marked = points.length <= MAX_DOTS ? times.map((_, index) => index) : [times.length - 1];
         for (const index of marked) {
             body.push(`<circle class="dot" cx="${num(x(times[index] ?? 0))}" cy="${num(y(done[index] ?? 0))}" r="3.5"/>`);
         }
         body.push(...dateLabels(points.map((entry) => entry.time), left, right));
     }
+    // The legend gives the latest values, so they need not be read off the grid.
+    const latestDone = done.at(-1);
+    const latestTotal = totals.at(-1);
+    const doneLabel = latestDone === undefined ? "Items done" : `Items done: ${String(latestDone)}`;
+    const totalLabel = latestTotal === undefined
+        ? "Items in the catalog"
+        : `Items in the catalog: ${String(latestTotal)}`;
     const legend = [
         `<path class="done" d="M${String(PAD)} ${String(LEGEND_TOP + 6)}h18"/>`,
-        text("Items done", PAD + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
+        text(doneLabel, PAD + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
     ];
-    const second = PAD + 24 + Math.ceil(textWidth("Items done", TEXT_SIZE)) + 20;
-    legend.push(`<path class="total" d="M${String(second)} ${String(LEGEND_TOP + 6)}h18"/>`, text("Items in the catalog", second + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"));
+    const second = PAD + 24 + Math.ceil(textWidth(doneLabel, TEXT_SIZE)) + 20;
+    legend.push(`<path class="total" d="M${String(second)} ${String(LEGEND_TOP + 6)}h18"/>`, text(totalLabel, second + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"));
     const summary = summaryWords(history);
     const label = escapeXml(`${name} progress history: ${summary}`);
-    const heading = `${name} · progress history`;
-    const width = Math.max(WIDTH, Math.ceil(PAD + textWidth(heading, TITLE_SIZE) * SEMIBOLD + PAD));
+    const { width } = chartSize(project);
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" ` +
             `viewBox="0 0 ${String(width)} ${String(HEIGHT)}" role="img" aria-label="${label}">`,
         `  <title>${label}</title>`,
-        `  <desc>${escapeXml(description(history))}</desc>`,
+        `  <desc>${escapeXml(chartDescription(history))}</desc>`,
         "  <style>",
         `    ${rules(MAP_COLORS.light)}`,
         `    @media (prefers-color-scheme:dark){${rules(MAP_COLORS.dark)}}`,
@@ -45580,8 +45600,17 @@ function summaryWords(history) {
         ? `${now}, the first point`
         : `${now}, ${plural(history.points.length, "point")} since ${day(first.time)}`;
 }
-/** The chart in words, for screen readers. */
-function description(history) {
+/**
+ * The chart's size: 480 by 260, wider only when the project's name needs it.
+ * The page gives it to the image, so the page does not jump while it loads.
+ */
+function chartSize(project) {
+    const heading = `${cleanText(project, 40)} · progress history`;
+    const needed = Math.ceil(PAD + textWidth(heading, TITLE_SIZE) * SEMIBOLD + PAD);
+    return { width: Math.max(WIDTH, needed), height: HEIGHT };
+}
+/** The chart in words, for screen readers: its description, and the page's alt text. */
+function chartDescription(history) {
     const first = history.points[0];
     const last = history.points.at(-1);
     if (first === undefined || last === undefined)
@@ -45624,8 +45653,10 @@ function stepPath(times, values, x, y) {
 function dateLabels(times, left, right) {
     const first = day(times[0] ?? "");
     const last = day(times.at(-1) ?? "");
-    if (first === last)
-        return [text(first, (left + right) / 2, X_LABEL_BASELINE, "m", "middle")];
+    if (first === last) {
+        const label = times.length === 1 ? `${first} · first point` : first;
+        return [text(label, (left + right) / 2, X_LABEL_BASELINE, "m", "middle")];
+    }
     return [
         text(first, left, X_LABEL_BASELINE, "m"),
         text(last, right, X_LABEL_BASELINE, "m", "end"),
@@ -46081,11 +46112,13 @@ function renderHistoryPage(catalog, history, options) {
         lead =
             `<strong>${String(doneCount(latest))} of ${plural(totalCount(latest), "item")} done</strong> ` +
                 `at the latest point` +
-                (recent === undefined
-                    ? ""
-                    : `; ${signed(recent.change)} ${recent.fullWindow ? "in the last 7 days" : `since ${day(recent.baseline.time)}`}`) +
+                (recent === undefined ? "" : `; ${signed(recent.change)} ${windowWords(recent)}`) +
                 ".";
     }
+    const size = chartSize(catalog.project);
+    // An <img> does not pass the SVG's own title and description to screen
+    // readers, so the alt text carries the same words.
+    const alt = escapeXml(`Chart: ${chartDescription(history)} The tables below give the same numbers.`);
     const meta = [
         first === undefined
             ? "0 points"
@@ -46113,7 +46146,7 @@ function renderHistoryPage(catalog, history, options) {
         `<p class="lead">${lead}</p>`,
         `<p class="meta">${meta.join(" · ")}</p>`,
         "</header>",
-        `<figure class="map"><img src="${CHART_FILE}" alt="Chart of the items done and the items in the catalog over time. The tables below give the same information."></figure>`,
+        `<figure class="map"><img src="${CHART_FILE}" width="${String(size.width)}" height="${String(size.height)}" alt="${alt}"></figure>`,
         areasSection(catalog, latest, recent),
         pointsSection(history, options),
         "</main>",
@@ -46131,7 +46164,7 @@ function areasSection(catalog, latest, recent) {
         return "";
     const changeHeader = recent === undefined
         ? ""
-        : `<th scope="col" class="num">${recent.fullWindow ? "Last 7 days" : `Since ${day(recent.baseline.time)}`}</th>`;
+        : `<th scope="col" class="num">${recent.fullWindow ? `7 days to ${day(recent.latest.time)}` : `Since ${day(recent.baseline.time)}`}</th>`;
     const rows = catalog.areas.map((area) => {
         const now = latest.areas.find((entry) => entry.id === area.id);
         const before = recent?.baseline.areas.find((entry) => entry.id === area.id);
@@ -46206,6 +46239,15 @@ function changes(before, entry, isFirst) {
         gained.length > 0 ? `<span class="why up">Newly done: ${list(gained)}</span>` : "",
         lost.length > 0 ? `<span class="why down">No longer done: ${list(lost)}</span>` : "",
     ].join("");
+}
+/**
+ * "in the 7 days up to 2026-11-27": the window ends at the newest point, which
+ * is the last push, not today. Or "since 2026-11-28" for a younger history.
+ */
+function windowWords(recent) {
+    return recent.fullWindow
+        ? `in the 7 days up to ${day(recent.latest.time)}`
+        : `since ${day(recent.baseline.time)}`;
 }
 /** "+3", "-1" or "0", in words a screen reader reads right. */
 function signed(change) {
@@ -46467,7 +46509,7 @@ function writeHistory(runner, { catalog, result, history, output, folder }) {
     const recent = recentChange(updated);
     const change = recent === undefined
         ? ""
-        : ` Items done ${recent.fullWindow ? "in the last 7 days" : `since ${recent.baseline.time.slice(0, 10)}`}: ` +
+        : ` Items done ${recent.fullWindow ? `in the 7 days up to ${recent.latest.time.slice(0, 10)}` : `since ${recent.baseline.time.slice(0, 10)}`}: ` +
             `${recent.change > 0 ? "+" : ""}${String(recent.change)}.`;
     return (`\n**History**: ${summaryWords(updated)}. This run ${tableCell(note)}.${change} ` +
         `The history (${codeSpan(HISTORY_FILE)}), its chart, its page and the 7-day badge were ` +

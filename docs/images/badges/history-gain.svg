@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="131" height="20" viewBox="0 0 131 20" role="img" aria-label="example: 3 more items done in the last 7 days (5 done now, 2 on 2026-11-20)">
-  <title>example: 3 more items done in the last 7 days (5 done now, 2 on 2026-11-20)</title>
-  <rect x="69" width="62" height="20" rx="3" fill="#1a7f37"/>
-  <rect width="72" height="20" rx="3" fill="#555555"/>
-  <rect x="69" width="3" height="20" fill="#555555"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="189" height="20" viewBox="0 0 189 20" role="img" aria-label="example: 3 more items done in the 7 days up to 2026-11-30 (5 done on 2026-11-30, 2 on 2026-11-20)">
+  <title>example: 3 more items done in the 7 days up to 2026-11-30 (5 done on 2026-11-30, 2 on 2026-11-20)</title>
+  <rect x="127" width="62" height="20" rx="3" fill="#1a7f37"/>
+  <rect width="130" height="20" rx="3" fill="#555555"/>
+  <rect x="127" width="3" height="20" fill="#555555"/>
   <g font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
-    <text x="36" y="14" fill="#ffffff" textLength="59.8">last 7 days</text>
-    <text x="101.5" y="14" fill="#ffffff" textLength="47.2">+3 done</text>
+    <text x="65" y="14" fill="#ffffff" textLength="118.4">7 days to 2026-11-30</text>
+    <text x="159.5" y="14" fill="#ffffff" textLength="47.2">+3 done</text>
   </g>
 </svg>

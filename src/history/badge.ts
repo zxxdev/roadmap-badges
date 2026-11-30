@@ -40,7 +40,9 @@ export function renderHistoryBadge(project: string, history: History): string {
   const { change, fullWindow, latest, baseline } = recent;
   const since = day(baseline.time);
   const until = day(latest.time);
-  const period = fullWindow ? `in the 7 days up to ${until}` : `since ${since}, when the history starts`;
+  const period = fullWindow
+    ? `in the 7 days up to ${until}`
+    : `since ${since}, when the history starts`;
   const counts = `${String(doneCount(latest))} done on ${until}, ${String(doneCount(baseline))} on ${since}`;
   const words =
     change > 0

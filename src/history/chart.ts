@@ -54,8 +54,11 @@ export function renderChart(project: string, history: History): string {
 
   const { top, step } = axis(Math.max(0, ...totals));
   const labelWidth = Math.ceil(textWidth(String(top), TEXT_SIZE));
+  // The chart is wider than 480 only when the project's name needs it; the
+  // plot then uses the whole width.
+  const { width } = chartSize(project);
   const left = PAD + labelWidth + 8;
-  const right = WIDTH - PAD;
+  const right = width - PAD;
   const first = times[0] ?? 0;
   const span = (times.at(-1) ?? 0) - first;
   const x = (time: number) =>
@@ -113,7 +116,9 @@ export function renderChart(project: string, history: History): string {
   const latestTotal = totals.at(-1);
   const doneLabel = latestDone === undefined ? "Items done" : `Items done: ${String(latestDone)}`;
   const totalLabel =
-    latestTotal === undefined ? "Items in the catalog" : `Items in the catalog: ${String(latestTotal)}`;
+    latestTotal === undefined
+      ? "Items in the catalog"
+      : `Items in the catalog: ${String(latestTotal)}`;
   const legend = [
     `<path class="done" d="M${String(PAD)} ${String(LEGEND_TOP + 6)}h18"/>`,
     text(doneLabel, PAD + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"),
@@ -126,7 +131,6 @@ export function renderChart(project: string, history: History): string {
 
   const summary = summaryWords(history);
   const label = escapeXml(`${name} progress history: ${summary}`);
-  const { width } = chartSize(project);
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" ` +

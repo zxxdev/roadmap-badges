@@ -56,9 +56,7 @@ export function renderHistoryPage(
     lead =
       `<strong>${String(doneCount(latest))} of ${plural(totalCount(latest), "item")} done</strong> ` +
       `at the latest point` +
-      (recent === undefined
-        ? ""
-        : `; ${signed(recent.change)} ${windowWords(recent)}`) +
+      (recent === undefined ? "" : `; ${signed(recent.change)} ${windowWords(recent)}`) +
       ".";
   }
   const size = chartSize(catalog.project);
