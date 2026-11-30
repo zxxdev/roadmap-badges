@@ -45522,7 +45522,9 @@ function renderChart(project, history) {
     const done = points.map(doneCount);
     const totals = points.map(totalCount);
     const times = points.map((entry) => Date.parse(entry.time));
-    const { top, step } = axis(Math.max(0, ...totals));
+    // A loop, not Math.max(...totals): spreading tens of thousands of points
+    // into one call can exceed the engine's argument limit.
+    const { top, step } = axis(totals.reduce((max, value) => Math.max(max, value), 0));
     const labelWidth = Math.ceil(textWidth(String(top), TEXT_SIZE));
     // The chart is wider than 480 only when the project's name needs it; the
     // plot then uses the whole width.
@@ -46503,11 +46505,17 @@ function writeHistory(runner, { catalog, result, history, output, folder }) {
         note = `added no point: ${decision.reason}`;
     }
     runner.info(`roadmap-badges: history: ${note}.`);
+    // Everything is drawn before the first file is written, so an error while
+    // drawing never leaves a new history.json next to old pictures of it.
     const source = sourceFromEnv((name) => runner.getEnv(name));
-    runner.writeFile(posix.join(output, HISTORY_FILE), serializeHistory(updated));
-    runner.writeFile(posix.join(output, CHART_FILE), renderChart(catalog.project, updated));
-    runner.writeFile(posix.join(output, HISTORY_PAGE_FILE), renderHistoryPage(catalog, updated, { source }));
-    runner.writeFile(posix.join(output, HISTORY_BADGE_FILE), renderHistoryBadge(catalog.project, updated));
+    const files = [
+        [HISTORY_FILE, serializeHistory(updated)],
+        [CHART_FILE, renderChart(catalog.project, updated)],
+        [HISTORY_PAGE_FILE, renderHistoryPage(catalog, updated, { source })],
+        [HISTORY_BADGE_FILE, renderHistoryBadge(catalog.project, updated)],
+    ];
+    for (const [name, text] of files)
+        runner.writeFile(posix.join(output, name), text);
     runner.info(`roadmap-badges: wrote ${HISTORY_FILE}, ${CHART_FILE}, ${HISTORY_PAGE_FILE} and ` +
         `${HISTORY_BADGE_FILE} to ${folder}.`);
     runner.setOutput("history-points", String(updated.points.length));
