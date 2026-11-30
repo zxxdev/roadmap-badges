@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "points": [
+    {"time":"2026-11-16T10:00:00Z","commit":"6a1f3e9b2c7d4a8e0f5b1c9d3e7a2f6b8c4d0e1a","areas":[{"id":"vitest","total":4,"done":["vitest.get"]},{"id":"pester","total":3,"done":["pester.audit"]},{"id":"pytest","total":5,"done":["pytest.parse"]}]},
+    {"time":"2026-11-19T15:30:00Z","commit":"b7e24c9a1d5f8e3b6c0a4d7f2e9b1c5a8d3f6e0b","areas":[{"id":"vitest","total":4,"done":["vitest.get","vitest.get-all"]},{"id":"pester","total":3,"done":["pester.audit"]},{"id":"pytest","total":5,"done":["pytest.parse"]}]},
+    {"time":"2026-11-23T09:00:00Z","commit":"2d9c6f1a8e4b7d3c0f5a9e2b6d1c8f4a7e3b0d5c","areas":[{"id":"vitest","total":5,"done":["vitest.get","vitest.get-all","vitest.list"]},{"id":"pester","total":4,"done":["pester.audit","pester.inventory"]},{"id":"pytest","total":6,"done":["pytest.parse"]}]},
+    {"time":"2026-11-27T18:45:00Z","commit":"e5a8d2f7b1c4e9a3d6f0b8c2e5a1d7f4b9c3e6a0","areas":[{"id":"vitest","total":5,"done":["vitest.get","vitest.get-all"]},{"id":"pester","total":4,"done":["pester.audit","pester.inventory"]},{"id":"pytest","total":6,"done":["pytest.parse","pytest.param"]}]}
+  ]
+}

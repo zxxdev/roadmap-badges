@@ -4,7 +4,8 @@
  *
  * It reads the catalog and the JUnit reports, decides which items are done,
  * draws the badges, the progress map and the HTML report, and reports the
- * progress of each area.
+ * progress of each area. With a history file, it also adds this run's point
+ * and draws the history.
  */
 import { normalize, posix } from "node:path";
 import { buildBadges } from "./badges/build.js";
@@ -12,6 +13,18 @@ import { formatError, parseCatalog } from "./catalog/parse.js";
 import type { Catalog } from "./catalog/schema.js";
 import { evaluate, type Evaluation, type Test } from "./evidence/evaluate.js";
 import { parseJUnitReport, ReportError, type TestCase } from "./evidence/junit.js";
+import { HISTORY_BADGE_FILE, renderHistoryBadge } from "./history/badge.js";
+import { CHART_FILE, renderChart, summaryWords } from "./history/chart.js";
+import { HISTORY_PAGE_FILE, renderHistoryPage } from "./history/page.js";
+import { pointFromEvaluation, recentChange, recordPoint, shouldRecord } from "./history/record.js";
+import {
+  emptyHistory,
+  HISTORY_FILE,
+  LARGE_HISTORY,
+  parseHistory,
+  serializeHistory,
+  type History,
+} from "./history/schema.js";
 import { renderReport, REPORT_FILE } from "./report/html.js";
 import { sourceFromEnv } from "./report/links.js";
 import { MAP_FILE, progressWords, renderMap } from "./report/map.js";
@@ -45,6 +58,8 @@ export interface Runner {
   writeFile(path: string, text: string): void;
   /** An environment variable, such as GITHUB_SHA, or undefined if it is not set. */
   getEnv(name: string): string | undefined;
+  /** The current time: the only clock the action reads, so tests can set it. */
+  now(): Date;
   setFailed(message: string): void;
 }
 
@@ -79,6 +94,15 @@ export async function run(runner: Runner): Promise<void> {
     const reports = await readReports(runner, patterns);
     if (reports === undefined) return;
 
+    // Read before anything is written: a history that cannot be read fails the
+    // step here, and the file is never overwritten.
+    const historyPath = runner.getInput("history").trim();
+    let history: History | undefined;
+    if (historyPath !== "") {
+      history = await readHistory(runner, historyPath);
+      if (history === undefined) return;
+    }
+
     const result = evaluate(catalog, reports.cases);
     for (const { tag, tests } of result.orphans) {
       const message = orphanMessage(tag, tests);
@@ -102,7 +126,11 @@ export async function run(runner: Runner): Promise<void> {
     const source = sourceFromEnv((name) => runner.getEnv(name));
     runner.writeFile(
       posix.join(output, REPORT_FILE),
-      renderReport(catalog, result, { source, isFile: (file) => runner.isFile(file) }),
+      renderReport(catalog, result, {
+        source,
+        isFile: (file) => runner.isFile(file),
+        history: history !== undefined,
+      }),
     );
     const folder = `${output.replace(/[\\/]+$/, "")}/`;
     runner.info(
@@ -111,10 +139,16 @@ export async function run(runner: Runner): Promise<void> {
     );
     runner.setOutput("output", output);
 
+    let historyNote = "";
+    if (history !== undefined) {
+      historyNote = writeHistory(runner, { catalog, result, history, output, folder });
+    }
+
     await runner.addSummary(
       summary(path, catalog, result, reports.files) +
         `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
-        `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n`,
+        `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n` +
+        historyNote,
     );
 
     if (strict && result.orphans.length > 0) {
@@ -227,6 +261,108 @@ async function readReports(
       "\n",
   );
   return undefined;
+}
+
+/**
+ * Reads the history that an earlier run wrote. No file means the first run, so
+ * the history starts empty. A file that cannot be read, does not match the
+ * schema or comes from a newer version fails the step and returns undefined,
+ * before anything is written: losing the history would be worse than a red
+ * build.
+ */
+async function readHistory(runner: Runner, path: string): Promise<History | undefined> {
+  const text = runner.readFile(path);
+  if (text === undefined) {
+    runner.info(`roadmap-badges: no history at ${path} yet: starting a new one.`);
+    return emptyHistory();
+  }
+  const read = parseHistory(text);
+  if (read.ok) {
+    const points = read.history.points.length;
+    runner.info(`roadmap-badges: read the history at ${path}: ${plural(points, "point")}.`);
+    if (points > LARGE_HISTORY) {
+      runner.warning(
+        `roadmap-badges: the history at ${path} has ${plural(points, "point")}. ` +
+          "It grows by one point per push to the default branch, and nothing trims it yet.",
+      );
+    }
+    return read.history;
+  }
+  const lines = read.errors.map((error) => `${path}: ${error}`);
+  for (const line of lines) runner.error(`roadmap-badges: ${line}`);
+  const count = plural(read.errors.length, "problem");
+  runner.setFailed(
+    `roadmap-badges: the history at ${path} has ${count}. It was left as it is, and nothing was written.`,
+  );
+  await runner.addSummary(
+    `${HEADING}The history at ${codeSpan(path)} has ${count}, so it was left as it is and ` +
+      `nothing was written:\n\n${lines.map((line) => `- ${codeSpan(line)}`).join("\n")}\n`,
+  );
+  return undefined;
+}
+
+interface HistoryRun {
+  catalog: Catalog;
+  result: Evaluation;
+  history: History;
+  output: string;
+  folder: string;
+}
+
+/**
+ * Adds this run's point when it is a push to the default branch, then writes
+ * the history, its chart, its page and the 7-day badge. Returns the lines for
+ * the job summary.
+ */
+function writeHistory(runner: Runner, { catalog, result, history, output, folder }: HistoryRun): string {
+  const decision = shouldRecord(
+    (name) => runner.getEnv(name),
+    (file) => runner.readFile(file),
+  );
+  let updated = history;
+  let note: string;
+  if (decision.record) {
+    const point = pointFromEvaluation(result, decision.commit, runner.now());
+    const recorded = recordPoint(history, point);
+    updated = recorded.history;
+    const commit = decision.commit.slice(0, 7);
+    note = recorded.replaced
+      ? `replaced the point for ${commit}, which a run on the same commit had recorded`
+      : `added a point for ${commit}`;
+  } else {
+    note = `added no point: ${decision.reason}`;
+  }
+  runner.info(`roadmap-badges: history: ${note}.`);
+
+  const source = sourceFromEnv((name) => runner.getEnv(name));
+  runner.writeFile(posix.join(output, HISTORY_FILE), serializeHistory(updated));
+  runner.writeFile(posix.join(output, CHART_FILE), renderChart(catalog.project, updated));
+  runner.writeFile(
+    posix.join(output, HISTORY_PAGE_FILE),
+    renderHistoryPage(catalog, updated, { source }),
+  );
+  runner.writeFile(
+    posix.join(output, HISTORY_BADGE_FILE),
+    renderHistoryBadge(catalog.project, updated),
+  );
+  runner.info(
+    `roadmap-badges: wrote ${HISTORY_FILE}, ${CHART_FILE}, ${HISTORY_PAGE_FILE} and ` +
+      `${HISTORY_BADGE_FILE} to ${folder}.`,
+  );
+  runner.setOutput("history-points", String(updated.points.length));
+  runner.setOutput("history-recorded", String(decision.record));
+
+  const recent = recentChange(updated);
+  const change =
+    recent === undefined
+      ? ""
+      : ` Items done ${recent.fullWindow ? "in the last 7 days" : `since ${recent.baseline.time.slice(0, 10)}`}: ` +
+        `${recent.change > 0 ? "+" : ""}${String(recent.change)}.`;
+  return (
+    `\n**History**: ${summaryWords(updated)}. This run ${tableCell(note)}.${change} ` +
+    `The history (${codeSpan(HISTORY_FILE)}), its chart, its page and the 7-day badge were ` +
+    `written to ${codeSpan(folder)}.\n`
+  );
 }
 
 /** Items that count towards the total, and dropped items, which do not. */

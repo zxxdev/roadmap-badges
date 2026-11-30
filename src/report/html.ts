@@ -35,6 +35,8 @@ export interface ReportOptions {
   source?: Source | undefined;
   /** True if a path is a file in the repository: only those get a link. */
   isFile: (path: string) => boolean;
+  /** Links to the history page next to the report, when the run writes one. */
+  history?: boolean | undefined;
 }
 
 /** Text from the catalog or a report, ready for the page: cleaned, cut and escaped. */
@@ -56,6 +58,7 @@ export function renderReport(catalog: Catalog, result: Evaluation, options: Repo
     if (run !== undefined) meta.push(`<a href="${escapeXml(run)}">workflow run</a>`);
   }
   meta.push(`${plural(result.tests.length, "test")} in the reports`);
+  if (options.history === true) meta.push('<a href="history.html">history</a>');
 
   const lead =
     `<strong>${escapeXml(progressWords(result))}</strong>` +
@@ -246,9 +249,9 @@ function orphansSection(result: Evaluation): string {
 
 /**
  * GitHub's colours, light and dark. The status colours keep at least 4.5:1
- * contrast with their background, for text.
+ * contrast with their background, for text. The history page uses them too.
  */
-const STYLE = `
+export const STYLE = `
 :root{--bg:#ffffff;--fg:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--link:#0969da;
 --done:#1a7f37;--done-bg:#dafbe1;--failed:#cf222e;--failed-bg:#ffebe9;--pending:#59636e;--pending-bg:#eff2f5;--bar:#1a7f37}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#f0f6fc;--muted:#9198a1;--line:#3d444d;--soft:#151b23;--link:#4493f8;

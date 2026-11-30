@@ -59,6 +59,7 @@ await run({
     writeFileSync(path, text, "utf8");
   },
   getEnv: (name) => process.env[name],
+  now: () => new Date(),
   setFailed: (message) => {
     core.setFailed(message);
   },

@@ -220,7 +220,7 @@ function valueAt(data: unknown, path: Path): unknown {
 }
 
 /** ["areas", 0, "items", 1, "title"] → "areas[0].items[1].title" */
-function fieldName(path: Path): string {
+export function fieldName(path: Path): string {
   return path
     .map((key, index) =>
       typeof key === "number" ? `[${String(key)}]` : index === 0 ? key : `.${key}`,
