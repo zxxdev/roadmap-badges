@@ -45524,8 +45524,11 @@ function renderChart(project, history) {
     const times = points.map((entry) => Date.parse(entry.time));
     const { top, step } = axis(Math.max(0, ...totals));
     const labelWidth = Math.ceil(textWidth(String(top), TEXT_SIZE));
+    // The chart is wider than 480 only when the project's name needs it; the
+    // plot then uses the whole width.
+    const { width } = chartSize(project);
     const left = PAD + labelWidth + 8;
-    const right = WIDTH - PAD;
+    const right = width - PAD;
     const first = times[0] ?? 0;
     const span = (times.at(-1) ?? 0) - first;
     const x = (time) => span === 0 ? (left + right) / 2 : left + ((time - first) / span) * (right - left);
@@ -45567,7 +45570,6 @@ function renderChart(project, history) {
     legend.push(`<path class="total" d="M${String(second)} ${String(LEGEND_TOP + 6)}h18"/>`, text(totalLabel, second + 24, LEGEND_TOP + 6 + TEXT_SIZE * 0.35, "m"));
     const summary = summaryWords(history);
     const label = escapeXml(`${name} progress history: ${summary}`);
-    const { width } = chartSize(project);
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(HEIGHT)}" ` +
             `viewBox="0 0 ${String(width)} ${String(HEIGHT)}" role="img" aria-label="${label}">`,
