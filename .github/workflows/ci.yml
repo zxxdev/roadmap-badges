@@ -279,7 +279,7 @@ jobs:
           # branch has moved since, publishing would drop what it gained: stop, and
           # let a re-run build the history again. Nothing is ever force-pushed.
           if [ "$head" != "$BASE" ]; then
-            echo "::error::gh-pages moved from '$BASE' to '$head' after the history was read. Nothing was published; re-run the workflow."
+            echo "::error::gh-pages moved from '$BASE' to '$head' after the history was read. Nothing was published. Re-run all jobs (not only the failed ones), so the history is read again."
             exit 1
           fi
           # A last guard against a bug in the action: the new history must keep

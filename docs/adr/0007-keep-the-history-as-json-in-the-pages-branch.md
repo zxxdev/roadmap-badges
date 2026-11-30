@@ -64,8 +64,9 @@ Option 3.
 - A failed check in the publish job is not retried. A retry would have to run the action again,
   which means running the repository's code in the only job that can write to it (ADR 0006).
   With runs on `main` queued one at a time, only someone pushing to `gh-pages` by hand can make
-  it fail; re-running the workflow then builds the history again. This replaces the retry that
-  ADR 0006 expected the history to add.
+  it fail. Then "Re-run all jobs" builds the history again; "Re-run failed jobs" would not, because
+  it reuses the old run's record of the branch's commit. This replaces the retry that ADR 0006
+  expected the history to add.
 - GitHub keeps one waiting run per concurrency group: with three pushes in quick succession, the
   middle run is cancelled and records no point. Since May 2026, `queue: max` lets up to 100 runs
   wait, but it cannot be combined with `cancel-in-progress: true`, which this workflow uses for

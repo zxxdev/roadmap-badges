@@ -273,7 +273,13 @@ async function readReports(
 async function readHistory(runner: Runner, path: string): Promise<History | undefined> {
   const text = runner.readFile(path);
   if (text === undefined) {
-    runner.info(`roadmap-badges: no history at ${path} yet: starting a new one.`);
+    // A warning, not a note: on a first run it is expected, but a mistyped
+    // path or a fetch that failed quietly would start over, and publishing the
+    // result would replace the real history.
+    runner.warning(
+      `roadmap-badges: no history at ${path}, so a new one starts. ` +
+        "If there should be one, check the path and the step that fetches it before publishing.",
+    );
     return emptyHistory();
   }
   const read = parseHistory(text);

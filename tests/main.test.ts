@@ -547,9 +547,10 @@ describe("run keeps a history @history.record", () => {
   it("starts a history on the first push, and adds a second point on the next one", async () => {
     const first = await runWith(undefined, push("a"), new Date("2026-11-29T10:00:00Z"));
     expect(first.failed).toBeUndefined();
-    expect(first.logs).toContain(
-      "roadmap-badges: no history at previous/history.json yet: starting a new one.",
-    );
+    expect(first.warnings).toEqual([
+      "roadmap-badges: no history at previous/history.json, so a new one starts. " +
+        "If there should be one, check the path and the step that fetches it before publishing.",
+    ]);
     expect(first.outputs["history-points"]).toBe("1");
     expect(first.outputs["history-recorded"]).toBe("true");
     expect(Object.keys(first.written).sort()).toEqual(

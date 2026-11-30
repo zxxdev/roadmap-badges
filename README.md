@@ -248,7 +248,8 @@ The rules:
   numbers and keeps its time.
 - **A history that cannot be read is never overwritten.** Broken JSON, a file that does not match
   the schema, points out of order, two points for one commit, or a file from a newer version of
-  the action: the step fails before writing anything. No file at all starts a new history.
+  the action: the step fails before writing anything. No file at all starts a new history, with a
+  warning in case the path is wrong.
 - **The 7-day badge counts items, not the percentage**, so adding items to the catalog does not
   turn it red. A drop is shown as a negative number. The 7 days end at the newest point, the last
   push, and the label says so ("7 days to 2026-11-30"): the badge is only redrawn on a push, so a
@@ -262,20 +263,30 @@ publishes the new one. With the `gh-pages` branch, fetch it before the action:
 ```yaml
 - name: Fetch the published history
   run: |
+    set -euo pipefail
     mkdir -p previous
-    if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
-      git fetch --depth=1 origin gh-pages
-      # Only if the file exists: an empty file would be an unreadable history.
-      if git cat-file -e FETCH_HEAD:history.json 2> /dev/null; then
-        git show FETCH_HEAD:history.json > previous/history.json
-      fi
-    fi
+    # 2 means there is no gh-pages branch yet. Any other failure (no network,
+    # a GitHub error) must stop the job: treated as "no branch", it would start
+    # a new history and the publish step would replace the old one.
+    status=0
+    git ls-remote --exit-code --heads origin gh-pages > /dev/null || status=$?
+    case "$status" in
+      0) git fetch -q --depth=1 origin gh-pages
+         # Only if the file exists: an empty file would be an unreadable history.
+         if [ -n "$(git ls-tree --name-only FETCH_HEAD history.json)" ]; then
+           git show FETCH_HEAD:history.json > previous/history.json
+         fi ;;
+      2) echo "No gh-pages branch yet: a new history starts." ;;
+      *) exit "$status" ;;
+    esac
 - uses: zxxdev/roadmap-badges@main
   with:
     reports: reports/*.xml
     history: previous/history.json
 ```
 
+Before publishing, check that the new `history.json` has at least as many points as the one you
+fetched, as this repository's publish job does: it is the last guard against losing the history.
 This repository's workflow does the same with more checks (below). If a site is published only
 from an artifact, with no branch, download `history.json` from the published site instead; it is
 served with a ten-minute cache, so two runs close together can start from the same file.
