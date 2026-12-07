@@ -65,7 +65,18 @@ export function renderReport(catalog: Catalog, result: Evaluation, options: Repo
     const run = runUrl(source);
     if (run !== undefined) meta.push(`<a href="${escapeXml(run)}">workflow run</a>`);
   }
-  meta.push(`${plural(result.tests.length, "test")} in the reports`);
+  const metricFiles = new Set(
+    result.areas
+      .flatMap((area) => area.items)
+      .flatMap((item) =>
+        item.metric !== undefined && item.status !== "dropped" ? [item.metric.file] : [],
+      ),
+  );
+  // A catalog of metrics only reads no reports: "0 tests" would only confuse.
+  if (result.tests.length > 0 || metricFiles.size === 0) {
+    meta.push(`${plural(result.tests.length, "test")} in the reports`);
+  }
+  if (metricFiles.size > 0) meta.push(plural(metricFiles.size, "metric file"));
   if (options.history === true) meta.push('<a href="history.html">history</a>');
 
   const lead =

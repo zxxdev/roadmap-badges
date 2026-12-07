@@ -529,6 +529,8 @@ areas:
     expect(html).toContain('<span class="pill pending">Target missed</span>');
     expect(html).toContain('<strong>84.5</strong> <span class="note">· target ≥ 80</span>');
     expect(html).toContain("coverage/coverage-summary.json → total.lines.pct");
+    expect(html).toContain("2 metric files");
+    expect(html).not.toContain("tests in the reports");
   });
 
   it("fails when a metric file is missing or is not valid JSON, before writing anything", async () => {
