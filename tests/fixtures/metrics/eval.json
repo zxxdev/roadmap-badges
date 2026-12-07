@@ -1,0 +1,4 @@
+{
+  "note": "Example evaluation results for the roadmap-badges CI. Not real measurements.",
+  "runs": [{ "model": "example-model", "cases": 200, "accuracy": 0.93, "latency": { "p95": 312 } }]
+}

@@ -118,7 +118,8 @@ function describeIssue(
     // field at the end of the path; older versions pointed at the item itself.
     const evidencePath = path.at(-1) === "evidence" ? path : [...path, "evidence"];
     const value = valueAt(data, evidencePath);
-    const options = EVIDENCE_TYPES.map((type) => `"${type}"`).join(" or ");
+    const quoted = EVIDENCE_TYPES.map((type) => `"${type}"`);
+    const options = `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1) ?? ""}`;
     return [
       {
         ...at(nodeOffset(doc, evidencePath)),

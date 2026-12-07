@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../schema/progress.schema.json
+#
+# Example metric items for the "Run the action" job in CI. The numbers are in
+# coverage-summary.json (the shape Vitest and Istanbul write) and eval.json (an
+# example evaluation). Worked out by hand: lines and accuracy meet their
+# targets, branches and latency miss them, so 2 of 4 items are done (50%).
+project: metric-examples
+areas:
+  - id: quality
+    title: Quality
+    items:
+      - id: quality.lines
+        title: Line coverage of at least 80 %
+        evidence: metric
+        file: tests/fixtures/metrics/coverage-summary.json
+        field: total.lines.pct
+        min: 80
+      - id: quality.branches
+        title: Branch coverage of at least 80 %
+        evidence: metric
+        file: tests/fixtures/metrics/coverage-summary.json
+        field: total.branches.pct
+        min: 80
+  - id: model
+    title: Model
+    items:
+      - id: model.accuracy
+        title: Accuracy between 0.9 and 1
+        evidence: metric
+        file: tests/fixtures/metrics/eval.json
+        field: runs.0.accuracy
+        min: 0.9
+        max: 1
+      - id: model.latency
+        title: 95th percentile latency of 250 ms or less
+        evidence: metric
+        file: tests/fixtures/metrics/eval.json
+        field: runs.0.latency.p95
+        max: 250

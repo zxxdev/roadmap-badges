@@ -153,14 +153,14 @@ describe("parseCatalog @catalog.read", () => {
         line: 19,
         column: 9,
         field: "areas[1].items[0].evidence",
-        message: 'missing required field; must be "junit" or "manual"',
+        message: 'missing required field; must be "junit", "metric" or "manual"',
       },
     ]);
     const misspelt = errorsOf(VALID.replace("evidence: manual", "evidence: manaul"));
     expect(misspelt[0]).toMatchObject({
       line: 21,
       column: 19,
-      message: 'must be "junit" or "manual", not "manaul"',
+      message: 'must be "junit", "metric" or "manual", not "manaul"',
     });
   });
 
