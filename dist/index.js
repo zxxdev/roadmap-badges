@@ -35454,11 +35454,12 @@ const manualItem = strictObject({
  * A file inside the repository: a relative path with forward slashes, without
  * empty, "." or ".." parts, so a catalog can never point the action at a file
  * outside the checkout. One expression, so editors get the same rule from the
- * JSON Schema. In order, it refuses: a drive letter, a first part that is "."
+ * JSON Schema. In order, it refuses: any control character (a line break
+ * would stop the other checks, which use "."), a drive letter, a first part that is "."
  * or "..", a later part that is, an empty part ("//"), a trailing "/", and a
  * leading "/", "\" or space; and a "\" anywhere.
  */
-const RELATIVE_PATH = /^(?![A-Za-z]:)(?!\.\.?(?:\/|$))(?!.*\/\.\.?(?:\/|$))(?!.*\/\/)(?!.*\/$)[^/\\\s][^\\]*$/;
+const RELATIVE_PATH = /^(?![\s\S]*\p{Cc})(?![A-Za-z]:)(?!\.\.?(?:\/|$))(?!.*\/\.\.?(?:\/|$))(?!.*\/\/)(?!.*\/$)[^/\\\s][^\\]*$/u;
 const PATH_RULE = 'must be a path inside the repository with "/" between folders, such as "coverage/coverage-summary.json"';
 /**
  * Where the number is in the JSON file: keys joined by dots, such as
@@ -42960,6 +42961,21 @@ function targetWords({ min, max }) {
         return `≤ ${formatNumber(max)}`;
     return "";
 }
+/**
+ * The bound a value is closest to failing: the one it misses, or else the
+ * nearer one. Shortening the value must never make it look equal to it.
+ */
+function nearestBound(value, { min, max }) {
+    if (min !== undefined && value < min)
+        return min;
+    if (max !== undefined && value > max)
+        return max;
+    if (min === undefined)
+        return max;
+    if (max === undefined)
+        return min;
+    return value - min <= max - value ? min : max;
+}
 /** Why a value misses its target, such as "79.5 is below the minimum of 80". */
 function missWords(value, { min, max }) {
     if (min !== undefined && value < min) {
@@ -42976,6 +42992,9 @@ function missWords(value, { min, max }) {
  * compared with (79.9999999 next to 80), it is shown in full instead.
  */
 function formatNumber(value, bound) {
+    // Whole numbers are shown in full: a limit of 1234567 bytes must not read 1234570.
+    if (Number.isInteger(value))
+        return String(value);
     const short = String(Number(value.toPrecision(6)));
     if (bound !== undefined && value !== bound && short === String(bound))
         return String(value);
@@ -46056,7 +46075,7 @@ function testsCell(item, options) {
  */
 function metricCell(metric, status) {
     const value = metric.value !== undefined
-        ? `<strong class="value">${escapeXml(formatNumber(metric.value, metric.min ?? metric.max))}</strong>`
+        ? `<strong class="value">${escapeXml(formatNumber(metric.value, nearestBound(metric.value, metric)))}</strong>`
         : status === "dropped"
             ? '<span class="none">not read</span>'
             : '<span class="none">no number</span>';
@@ -46708,7 +46727,17 @@ async function readMetrics(runner, catalog) {
         if (item.evidence !== "metric" || item.dropped !== undefined || tried.has(item.file))
             continue;
         tried.add(item.file);
-        const text = runner.readFile(item.file);
+        let text;
+        try {
+            text = runner.readFile(item.file);
+        }
+        catch (error) {
+            // A folder at that path, or a file too large for a string: a problem to
+            // list with the others, not a crash.
+            const reason = error instanceof Error ? firstLine(error.message) : String(error);
+            problems.push(`cannot read ${item.file}: ${reason}`);
+            continue;
+        }
         if (text === undefined) {
             problems.push(`no metric file at ${item.file}, which ${item.id} reads`);
             continue;

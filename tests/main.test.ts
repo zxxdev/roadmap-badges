@@ -596,7 +596,8 @@ areas:
     };
     const { runner, done } = fakeRunner({}, files);
     runner.readFile = (path) => {
-      if (path === "bench/results.json") throw new Error("EISDIR: illegal operation on a directory");
+      if (path === "bench/results.json")
+        throw new Error("EISDIR: illegal operation on a directory");
       return files[path];
     };
     await run(runner);

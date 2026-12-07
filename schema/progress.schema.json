@@ -143,7 +143,7 @@
                     "file": {
                       "type": "string",
                       "maxLength": 500,
-                      "pattern": "^(?![A-Za-z]:)(?!\\.\\.?(?:\\/|$))(?!.*\\/\\.\\.?(?:\\/|$))(?!.*\\/\\/)(?!.*\\/$)[^/\\\\\\s][^\\\\]*$",
+                      "pattern": "^(?![\\s\\S]*\\p{Cc})(?![A-Za-z]:)(?!\\.\\.?(?:\\/|$))(?!.*\\/\\.\\.?(?:\\/|$))(?!.*\\/\\/)(?!.*\\/$)[^/\\\\\\s][^\\\\]*$",
                       "description": "The JSON file with the number, relative to the repository root, such as \"coverage/coverage-summary.json\"."
                     },
                     "field": {
