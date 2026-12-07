@@ -59,10 +59,10 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
-      # The JUnit report is what the action reads below to compute this
-      # repository's own progress.
+      # The JUnit report and the coverage summary (coverage/coverage-summary.json)
+      # are what the action reads below to compute this repository's own progress.
       - name: Test
-        run: pnpm test --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
+        run: pnpm test:coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
 
       # GitHub runs dist/index.js as it is in the repository. If someone changes
       # src/ and forgets `pnpm bundle`, the published action would not do what
