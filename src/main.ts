@@ -94,6 +94,9 @@ export async function run(runner: Runner): Promise<void> {
     const reports = await readReports(runner, patterns);
     if (reports === undefined) return;
 
+    const metrics = await readMetrics(runner, catalog);
+    if (metrics === undefined) return;
+
     // Read before anything is written: a history that cannot be read fails the
     // step here, and the file is never overwritten.
     const historyPath = runner.getInput("history").trim();
@@ -103,11 +106,16 @@ export async function run(runner: Runner): Promise<void> {
       if (history === undefined) return;
     }
 
-    const result = evaluate(catalog, reports.cases);
+    const result = evaluate(catalog, reports.cases, metrics);
     for (const { tag, tests } of result.orphans) {
       const message = orphanMessage(tag, tests);
       if (strict) runner.error(message);
       else runner.warning(message);
+    }
+    // A field with no number is often a typo in the field, so it is worth a
+    // warning; the item still counts as not done.
+    for (const item of result.areas.flatMap((area) => area.items)) {
+      if (item.status === "no-value") runner.warning(`roadmap-badges: ${item.id}: ${why(item)}.`);
     }
 
     if (patterns.length > 0) {
@@ -115,6 +123,9 @@ export async function run(runner: Runner): Promise<void> {
         `roadmap-badges: read ${plural(result.tests.length, "test")} from ` +
           `${plural(reports.files, "report")}.`,
       );
+    }
+    if (metrics.size > 0) {
+      runner.info(`roadmap-badges: read ${plural(metrics.size, "metric file")}.`);
     }
     runner.info(`roadmap-badges: ${progressWords(result)}.`);
     runner.setOutput("done", String(result.done));
@@ -145,7 +156,7 @@ export async function run(runner: Runner): Promise<void> {
     }
 
     await runner.addSummary(
-      summary(path, catalog, result, reports.files) +
+      summary(path, catalog, result, reports.files, metrics.size) +
         `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
         `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n` +
         historyNote,
@@ -261,6 +272,53 @@ async function readReports(
       "\n",
   );
   return undefined;
+}
+
+/**
+ * Reads and parses the JSON file of every metric item that counts, once per
+ * file. A file that is missing or is not valid JSON fails the step, like a
+ * reports pattern that matches nothing: the build that should write it did
+ * not, or the path is wrong, and a quiet "not done" would hide that. On a
+ * problem it fails the step and returns undefined.
+ */
+async function readMetrics(
+  runner: Runner,
+  catalog: Catalog,
+): Promise<Map<string, unknown> | undefined> {
+  const files = new Map<string, unknown>();
+  const problems: string[] = [];
+  const tried = new Set<string>();
+  for (const item of catalog.areas.flatMap((area) => area.items)) {
+    if (item.evidence !== "metric" || item.dropped !== undefined || tried.has(item.file)) continue;
+    tried.add(item.file);
+    const text = runner.readFile(item.file);
+    if (text === undefined) {
+      problems.push(`no metric file at ${item.file}, which ${item.id} reads`);
+      continue;
+    }
+    try {
+      // A byte order mark is not JSON, but some tools on Windows write one.
+      files.set(item.file, JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text));
+    } catch (error) {
+      const reason = error instanceof Error ? firstLine(error.message) : String(error);
+      problems.push(`${item.file} is not valid JSON: ${reason}`);
+    }
+  }
+  if (problems.length === 0) return files;
+
+  for (const problem of problems) runner.error(`roadmap-badges: ${problem}`);
+  const count = plural(problems.length, "problem");
+  runner.setFailed(`roadmap-badges: ${count} with the metric files.`);
+  await runner.addSummary(
+    `${HEADING}${count} with the metric files:\n\n` +
+      problems.map((problem) => `- ${codeSpan(problem)}`).join("\n") +
+      "\n",
+  );
+  return undefined;
+}
+
+function firstLine(message: string): string {
+  return message.split("\n", 1)[0] ?? message;
 }
 
 /**
@@ -419,16 +477,23 @@ function orphanMessage(tag: string, tests: readonly Test[]): string {
   return `roadmap-badges: the tag @${tag}${where}${more} matches no item in the catalog. Is the id misspelt?`;
 }
 
-function summary(path: string, catalog: Catalog, result: Evaluation, reports: number): string {
+function summary(
+  path: string,
+  catalog: Catalog,
+  result: Evaluation,
+  reports: number,
+  metricFiles: number,
+): string {
   const rows = result.areas.map(
     (area) =>
       `| ${tableCell(area.title)} | ${String(area.done)} | ${String(area.total)} | ` +
       `${area.percent === null ? "no items" : `${String(area.percent)}%`} | ${String(area.dropped)} |`,
   );
+  const metrics = metricFiles === 0 ? "" : `, ${plural(metricFiles, "metric file")}`;
   const source =
     reports === 0
-      ? `Catalog ${codeSpan(path)}, no test reports.`
-      : `Catalog ${codeSpan(path)}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
+      ? `Catalog ${codeSpan(path)}${metrics}, no test reports.`
+      : `Catalog ${codeSpan(path)}${metrics}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
 
   let text =
     `${HEADING}**${tableCell(catalog.project)}**: ${progressWords(result)}. ${source}\n\n` +

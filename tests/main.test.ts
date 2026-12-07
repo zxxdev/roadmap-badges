@@ -470,6 +470,120 @@ areas:
   });
 });
 
+describe("run with metric files @evidence.metric", () => {
+  const METRICS = `project: demo
+areas:
+  - id: quality
+    title: Quality
+    items:
+      - id: quality.lines
+        title: Line coverage
+        evidence: metric
+        file: coverage/coverage-summary.json
+        field: total.lines.pct
+        min: 80
+      - id: quality.branches
+        title: Branch coverage
+        evidence: metric
+        file: coverage/coverage-summary.json
+        field: total.branches.pct
+        min: 80
+      - id: quality.speed
+        title: Fast enough
+        evidence: metric
+        file: bench/results.json
+        field: median.ms
+        max: 200
+      - id: quality.old
+        title: Old score
+        evidence: metric
+        file: old/score.json
+        field: score
+        min: 1
+        dropped: The tool that wrote it is gone
+`;
+  const COVERAGE = JSON.stringify({
+    total: { lines: { pct: 84.5 }, branches: { pct: 75 } },
+  });
+
+  it("reads each file once, without reports, and says what it read", async () => {
+    const { runner, done } = fakeRunner(
+      {},
+      {
+        "progress.yml": METRICS,
+        "coverage/coverage-summary.json": COVERAGE,
+        "bench/results.json": '{"median": {"ms": 180}}',
+      },
+    );
+    await run(runner);
+
+    expect(done.failed).toBeUndefined();
+    expect(done.warnings).toEqual([]);
+    expect(done.logs).toContain("roadmap-badges: read 2 metric files.");
+    expect(done.logs).toContain("roadmap-badges: 2 of 3 items done (66%).");
+    expect(done.summary).toContain("Catalog `progress.yml`, 2 metric files, no test reports.");
+    expect(done.summary).toContain(
+      "| `quality.branches` Branch coverage | Quality | 75 is below the minimum of 80 |",
+    );
+    const html = done.written["roadmap-badges/progress.html"] ?? "";
+    expect(html).toContain('<span class="pill pending">Target missed</span>');
+    expect(html).toContain("<strong>84.5</strong> <span class=\"note\">· target ≥ 80</span>");
+    expect(html).toContain("coverage/coverage-summary.json → total.lines.pct");
+  });
+
+  it("fails when a metric file is missing or is not valid JSON, before writing anything", async () => {
+    const { runner, done } = fakeRunner(
+      {},
+      { "progress.yml": METRICS, "coverage/coverage-summary.json": "{ not json" },
+    );
+    await run(runner);
+
+    expect(done.errors.map((error) => error.message)).toEqual([
+      expect.stringMatching(
+        /^roadmap-badges: coverage\/coverage-summary\.json is not valid JSON: /,
+      ) as unknown,
+      "roadmap-badges: no metric file at bench/results.json, which quality.speed reads",
+    ]);
+    expect(done.failed).toBe("roadmap-badges: 2 problems with the metric files.");
+    expect(done.summary).toContain("2 problems with the metric files:");
+    expect(done.written).toEqual({});
+    expect(done.outputs).not.toHaveProperty("percent");
+  });
+
+  it("warns about a field with no number and counts the item as not done", async () => {
+    const { runner, done } = fakeRunner(
+      {},
+      {
+        "progress.yml": METRICS,
+        "coverage/coverage-summary.json": COVERAGE,
+        "bench/results.json": '{"mean": {"ms": 180}}',
+      },
+    );
+    await run(runner);
+
+    expect(done.failed).toBeUndefined();
+    expect(done.warnings).toEqual([
+      'roadmap-badges: quality.speed: no number in bench/results.json: no "median" in the top level.',
+    ]);
+    expect(done.logs).toContain("roadmap-badges: 1 of 3 items done (33%).");
+  });
+
+  it("reads a file that starts with a byte order mark", async () => {
+    const { runner, done } = fakeRunner(
+      {},
+      {
+        "progress.yml": METRICS,
+        "coverage/coverage-summary.json": String.fromCharCode(0xfeff) + COVERAGE,
+        "bench/results.json": '{"median": {"ms": 180}}',
+      },
+    );
+    await run(runner);
+
+    expect(done.failed).toBeUndefined();
+    expect(done.logs).toContain("roadmap-badges: 2 of 3 items done (66%).");
+  });
+});
+
 describe("run with tags that match no item @evidence.link", () => {
   const typo = report(
     `<testcase classname="api" name="gets a user @api.get"/>`,

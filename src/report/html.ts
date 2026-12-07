@@ -11,7 +11,15 @@
  */
 import { cleanText, escapeXml } from "../badges/text.js";
 import type { Catalog } from "../catalog/schema.js";
-import type { AreaResult, Evaluation, ItemResult, Test } from "../evidence/evaluate.js";
+import type {
+  AreaResult,
+  Evaluation,
+  ItemResult,
+  ItemStatus,
+  MetricResult,
+  Test,
+} from "../evidence/evaluate.js";
+import { formatNumber, targetWords } from "../evidence/metric.js";
 import { commitUrl, fileUrl, relativeFilePath, runUrl, type Source } from "./links.js";
 import { MAP_FILE, progressWords } from "./map.js";
 import { mapGroup, plural, STATUS_LABELS, TEST_STATUS_LABELS, why } from "./status.js";
@@ -90,7 +98,7 @@ export function renderReport(catalog: Catalog, result: Evaluation, options: Repo
     ...result.areas.map((area) => areaSection(area, options)),
     orphansSection(result),
     "</main>",
-    `<footer>Made with <a href="${HOME}">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass.</footer>`,
+    `<footer>Made with <a href="${HOME}">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass, or when its number meets the target.</footer>`,
     "</body>",
     "</html>",
     "",
@@ -137,7 +145,7 @@ function areaSection(area: AreaResult, options: ReportOptions): string {
       ? '<p class="empty">This area has no items yet.</p>'
       : [
           '<div class="scroll"><table class="items">',
-          '<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Tests</th></tr></thead>',
+          '<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>',
           `<tbody>\n${rows.join("\n")}\n</tbody>`,
           "</table></div>",
         ].join("\n"),
@@ -147,10 +155,14 @@ function areaSection(area: AreaResult, options: ReportOptions): string {
 
 function itemRow(item: ItemResult, options: ReportOptions): string {
   const group = mapGroup(item.status);
-  // Only what the tests column does not already say: why it was dropped, or
-  // that it is marked as not done by hand.
+  // Only what the evidence column does not already say: why it was dropped,
+  // that it is marked as not done by hand, or why there is no number.
   const reason =
-    item.status === "dropped" ? (item.dropped ?? "") : item.status === "not-done" ? why(item) : "";
+    item.status === "dropped"
+      ? (item.dropped ?? "")
+      : item.status === "not-done" || item.status === "no-value"
+        ? why(item)
+        : "";
   return (
     `<tr id="item-${item.id}">` +
     `<td><code>${item.id}</code><span class="title">${h(item.title)}</span></td>` +
@@ -175,6 +187,7 @@ function testsCell(item: ItemResult, options: ReportOptions): string {
   if (item.evidence === "manual") {
     return '<span class="none">Decided by hand in the catalog.</span>';
   }
+  if (item.metric !== undefined) return metricCell(item.metric, item.status);
   const failing = item.tests.filter((test) => test.status === "failed" || test.status === "error");
   const others = item.tests.filter((test) => test.status === "passed" || test.status === "skipped");
   const shown = [
@@ -198,6 +211,27 @@ function testsCell(item: ItemResult, options: ReportOptions): string {
     (shown.length > 0 ? list(shown) : "") +
     `<details><summary>${what}: ${parts.filter((part) => part !== "").join(", ")}</summary>` +
     `${list(rest)}</details>`
+  );
+}
+
+/**
+ * The number, its target and where it comes from. The file is not linked: it
+ * is usually written by the build (a coverage summary), so it is not in the
+ * repository at the run's commit and a link would lead nowhere.
+ */
+function metricCell(metric: MetricResult, status: ItemStatus): string {
+  const value =
+    metric.value !== undefined
+      ? `<strong>${escapeXml(formatNumber(metric.value, metric.min ?? metric.max))}</strong>`
+      : status === "dropped"
+        ? "not read"
+        : "no number";
+  return (
+    '<ul class="tests">' +
+    `<li><span class="test label">Value</span> <span class="name">${value} ` +
+    `<span class="note">· target ${escapeXml(targetWords(metric))}</span></span></li>` +
+    `<li><span class="test label">From</span> <span class="file">${h(metric.file, 200)} → ${h(metric.field, 200)}</span></li>` +
+    "</ul>"
   );
 }
 
@@ -287,6 +321,7 @@ thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2
 .pill.failed,.test.failed,.test.error{color:var(--failed);background:var(--failed-bg)}
 .pill.pending,.pill.dropped,.test.skipped,.test.missing{color:var(--pending);background:var(--pending-bg)}
 .pill.dropped{text-decoration:line-through}
+.test.label{color:var(--fg);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .tests,.orphans{margin:0;padding:0;list-style:none}
 .tests li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;margin:0 0 6px;overflow-wrap:anywhere}
 .tests .name,.tests .file,.tests .note{grid-column:2}
