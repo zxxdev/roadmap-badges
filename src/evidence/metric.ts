@@ -8,6 +8,12 @@
  * or "__proto__" in a field cannot reach anything that is not in the JSON.
  */
 
+/**
+ * A metric file larger than this is refused before it is parsed, as the
+ * history is: a coverage summary of a large project is a few megabytes.
+ */
+export const MAX_METRIC_CHARS = 50 * 1024 * 1024;
+
 /** The number at the field, or why there is none. */
 export type MetricRead = { ok: true; value: number } | { ok: false; problem: string };
 

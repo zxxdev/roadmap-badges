@@ -568,6 +568,23 @@ areas:
     expect(done.logs).toContain("roadmap-badges: 1 of 3 items done (33%).");
   });
 
+  it("refuses a metric file larger than 50 MB without parsing it", async () => {
+    const { runner, done } = fakeRunner(
+      {},
+      {
+        "progress.yml": METRICS,
+        "coverage/coverage-summary.json": COVERAGE,
+        "bench/results.json": " ".repeat(50 * 1024 * 1024 + 1),
+      },
+    );
+    await run(runner);
+
+    expect(done.errors.map((error) => error.message)).toEqual([
+      "roadmap-badges: bench/results.json is larger than 50 MB",
+    ]);
+    expect(done.failed).toBe("roadmap-badges: 1 problem with the metric files.");
+  });
+
   it("reads a file that starts with a byte order mark", async () => {
     const { runner, done } = fakeRunner(
       {},

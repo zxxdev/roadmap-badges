@@ -13,6 +13,7 @@ import { formatError, parseCatalog } from "./catalog/parse.js";
 import type { Catalog } from "./catalog/schema.js";
 import { evaluate, type Evaluation, type Test } from "./evidence/evaluate.js";
 import { parseJUnitReport, ReportError, type TestCase } from "./evidence/junit.js";
+import { MAX_METRIC_CHARS } from "./evidence/metric.js";
 import { HISTORY_BADGE_FILE, renderHistoryBadge } from "./history/badge.js";
 import { CHART_FILE, renderChart, summaryWords } from "./history/chart.js";
 import { HISTORY_PAGE_FILE, renderHistoryPage } from "./history/page.js";
@@ -294,6 +295,10 @@ async function readMetrics(
     const text = runner.readFile(item.file);
     if (text === undefined) {
       problems.push(`no metric file at ${item.file}, which ${item.id} reads`);
+      continue;
+    }
+    if (text.length > MAX_METRIC_CHARS) {
+      problems.push(`${item.file} is larger than ${String(MAX_METRIC_CHARS / 1024 / 1024)} MB`);
       continue;
     }
     try {
