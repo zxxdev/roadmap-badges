@@ -589,6 +589,25 @@ areas:
     expect(done.failed).toBe("roadmap-badges: 1 problem with the metric files.");
   });
 
+  it("lists a metric file it cannot read, such as a folder, instead of crashing", async () => {
+    const { runner, done } = fakeRunner(
+      {},
+      { "progress.yml": METRICS, "coverage/coverage-summary.json": COVERAGE },
+    );
+    const readFile = runner.readFile;
+    runner.readFile = (path) => {
+      if (path === "bench/results.json") throw new Error("EISDIR: illegal operation on a directory");
+      return readFile(path);
+    };
+    await run(runner);
+
+    expect(done.errors.map((error) => error.message)).toEqual([
+      "roadmap-badges: cannot read bench/results.json: EISDIR: illegal operation on a directory",
+    ]);
+    expect(done.failed).toBe("roadmap-badges: 1 problem with the metric files.");
+    expect(done.written).toEqual({});
+  });
+
   it("reads a file that starts with a byte order mark", async () => {
     const { runner, done } = fakeRunner(
       {},

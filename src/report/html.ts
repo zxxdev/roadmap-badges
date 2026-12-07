@@ -19,7 +19,7 @@ import type {
   MetricResult,
   Test,
 } from "../evidence/evaluate.js";
-import { formatNumber, targetWords } from "../evidence/metric.js";
+import { formatNumber, nearestBound, targetWords } from "../evidence/metric.js";
 import { commitUrl, fileUrl, relativeFilePath, runUrl, type Source } from "./links.js";
 import { MAP_FILE, progressWords } from "./map.js";
 import { mapGroup, plural, STATUS_LABELS, TEST_STATUS_LABELS, why } from "./status.js";
@@ -233,7 +233,7 @@ function testsCell(item: ItemResult, options: ReportOptions): string {
 function metricCell(metric: MetricResult, status: ItemStatus): string {
   const value =
     metric.value !== undefined
-      ? `<strong class="value">${escapeXml(formatNumber(metric.value, metric.min ?? metric.max))}</strong>`
+      ? `<strong class="value">${escapeXml(formatNumber(metric.value, nearestBound(metric.value, metric)))}</strong>`
       : status === "dropped"
         ? '<span class="none">not read</span>'
         : '<span class="none">no number</span>';

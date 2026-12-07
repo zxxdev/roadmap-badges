@@ -6,6 +6,7 @@ import {
   formatNumber,
   meetsTarget,
   missWords,
+  nearestBound,
   readMetric,
   targetWords,
 } from "../src/evidence/metric.js";
@@ -114,6 +115,22 @@ describe("words for a metric @evidence.metric", () => {
     expect(formatNumber(84.5)).toBe("84.5");
     expect(formatNumber(79.9999999, 80)).toBe("79.9999999");
     expect(missWords(79.9999999, { min: 80 })).toBe("79.9999999 is below the minimum of 80");
+  });
+
+  it("shows whole numbers in full, so a large limit is never rounded", () => {
+    expect(targetWords({ max: 1234567 })).toBe("≤ 1234567");
+    expect(missWords(1234600, { max: 1234567 })).toBe("1234600 is above the maximum of 1234567");
+  });
+
+  it("compares a value with the bound it misses, or else the nearer one", () => {
+    const target = { min: 0.8, max: 1 };
+    expect(nearestBound(1.0000001, target)).toBe(1);
+    expect(nearestBound(0.7999999, target)).toBe(0.8);
+    expect(nearestBound(0.99, target)).toBe(1);
+    expect(nearestBound(0.81, target)).toBe(0.8);
+    expect(formatNumber(1.0000001, nearestBound(1.0000001, target))).toBe("1.0000001");
+    expect(nearestBound(5, { min: 1 })).toBe(1);
+    expect(nearestBound(5, { max: 9 })).toBe(9);
   });
 });
 
@@ -277,6 +294,20 @@ describe("parseCatalog: metric items @catalog.read", () => {
     ]);
   });
 
+  it("accepts ordinary paths inside the repository", () => {
+    for (const file of [
+      "coverage.json",
+      "coverage/coverage-summary.json",
+      ".hidden/results.json",
+      "reports/my results..json",
+      "reports/v1.2/score.json",
+    ]) {
+      expect(parseCatalog(metricCatalog(`file: "${file}"`, "field: pct", "min: 1")).ok, file).toBe(
+        true,
+      );
+    }
+  });
+
   it("refuses a file outside the repository", () => {
     for (const file of [
       "/etc/passwd",
@@ -286,6 +317,14 @@ describe("parseCatalog: metric items @catalog.read", () => {
       "C:/x.json",
       "coverage\\\\x.json",
       "coverage//x.json",
+      "..",
+      ".",
+      "coverage/..",
+      "coverage/.",
+      "coverage/",
+      // A line break, written as \n inside YAML double quotes, must not hide a "/..".
+      "a\\n/../../x.json",
+      "a\\t.json",
     ]) {
       const errors = errorsOf(metricCatalog(`file: "${file}"`, "field: pct", "min: 1"));
       expect(

@@ -70,6 +70,18 @@ export function targetWords({ min, max }: MetricTarget): string {
   return "";
 }
 
+/**
+ * The bound a value is closest to failing: the one it misses, or else the
+ * nearer one. Shortening the value must never make it look equal to it.
+ */
+export function nearestBound(value: number, { min, max }: MetricTarget): number | undefined {
+  if (min !== undefined && value < min) return min;
+  if (max !== undefined && value > max) return max;
+  if (min === undefined) return max;
+  if (max === undefined) return min;
+  return value - min <= max - value ? min : max;
+}
+
 /** Why a value misses its target, such as "79.5 is below the minimum of 80". */
 export function missWords(value: number, { min, max }: MetricTarget): string {
   if (min !== undefined && value < min) {
@@ -87,6 +99,8 @@ export function missWords(value: number, { min, max }: MetricTarget): string {
  * compared with (79.9999999 next to 80), it is shown in full instead.
  */
 export function formatNumber(value: number, bound?: number): string {
+  // Whole numbers are shown in full: a limit of 1234567 bytes must not read 1234570.
+  if (Number.isInteger(value)) return String(value);
   const short = String(Number(value.toPrecision(6)));
   if (bound !== undefined && value !== bound && short === String(bound)) return String(value);
   return short;

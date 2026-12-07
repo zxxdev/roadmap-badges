@@ -76,12 +76,13 @@ const manualItem = z
  * A file inside the repository: a relative path with forward slashes, without
  * empty, "." or ".." parts, so a catalog can never point the action at a file
  * outside the checkout. One expression, so editors get the same rule from the
- * JSON Schema. In order, it refuses: a drive letter, a first part that is "."
+ * JSON Schema. In order, it refuses: any control character (a line break
+ * would stop the other checks, which use "."), a drive letter, a first part that is "."
  * or "..", a later part that is, an empty part ("//"), a trailing "/", and a
  * leading "/", "\" or space; and a "\" anywhere.
  */
 export const RELATIVE_PATH =
-  /^(?![A-Za-z]:)(?!\.\.?(?:\/|$))(?!.*\/\.\.?(?:\/|$))(?!.*\/\/)(?!.*\/$)[^/\\\s][^\\]*$/;
+  /^(?![\s\S]*\p{Cc})(?![A-Za-z]:)(?!\.\.?(?:\/|$))(?!.*\/\.\.?(?:\/|$))(?!.*\/\/)(?!.*\/$)[^/\\\s][^\\]*$/u;
 const PATH_RULE =
   'must be a path inside the repository with "/" between folders, such as "coverage/coverage-summary.json"';
 

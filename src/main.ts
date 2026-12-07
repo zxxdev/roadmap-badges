@@ -292,7 +292,16 @@ async function readMetrics(
   for (const item of catalog.areas.flatMap((area) => area.items)) {
     if (item.evidence !== "metric" || item.dropped !== undefined || tried.has(item.file)) continue;
     tried.add(item.file);
-    const text = runner.readFile(item.file);
+    let text: string | undefined;
+    try {
+      text = runner.readFile(item.file);
+    } catch (error) {
+      // A folder at that path, or a file too large for a string: a problem to
+      // list with the others, not a crash.
+      const reason = error instanceof Error ? firstLine(error.message) : String(error);
+      problems.push(`cannot read ${item.file}: ${reason}`);
+      continue;
+    }
     if (text === undefined) {
       problems.push(`no metric file at ${item.file}, which ${item.id} reads`);
       continue;
