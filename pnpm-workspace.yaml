@@ -17,3 +17,10 @@ blockExoticSubdeps: true
 # Packages allowed (true) or explicitly denied (false) to run install scripts.
 # Every entry must be justified in the pull request that adds it.
 allowBuilds: {}
+
+# Force patched versions of transitive dependencies.
+overrides:
+  # ESLint asks for ^7.0.6, which the lockfile kept at 7.0.6. Versions before 7.1.1 can
+  # be made to run other commands on Windows (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+  # GHSA-w3gc-668g-rf8f). Remove once ESLint itself requires 7.1.1 or later.
+  cross-spawn: ^7.1.1
