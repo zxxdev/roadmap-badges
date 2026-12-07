@@ -73,3 +73,15 @@ areas:
       - id: pr.gate
         title: Fail CI when a percentage drops without the catalog growing
         evidence: junit
+
+  # Measured, not tested: the CI runs the tests with coverage and the action
+  # reads the summary that Vitest writes.
+  - id: quality
+    title: Quality
+    items:
+      - id: quality.line-coverage
+        title: The tests run at least 80 % of the source lines
+        evidence: metric
+        file: coverage/coverage-summary.json
+        field: total.lines.pct
+        min: 80

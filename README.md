@@ -44,6 +44,7 @@ test keeps these files in step with the code). They are not this repository's pr
 - [Usage](#usage)
 - [The catalog: progress.yml](#the-catalog-progressyml)
 - [Linking tests to items](#linking-tests-to-items)
+- [Metrics from JSON files](#metrics-from-json-files)
 - [How it works](#how-it-works)
 - [Decisions](#decisions)
 - [Quality](#quality)
@@ -64,8 +65,10 @@ the list grew.
 
 - Reads `progress.yml`: the items a project sets out to do, grouped in areas.
 - Decides each item from evidence: **JUnit XML** test reports (written by Vitest, Pester, pytest,
-  Playwright, Maven and most other tools) or a **manual** `done` flag, used as little as
-  possible. An item proved by tests is done only when its tests exist and all of them pass.
+  Playwright, Maven and most other tools), a **number in a JSON file** with a target (coverage, a
+  score, an accuracy), or a **manual** `done` flag, used as little as possible. An item proved by
+  tests is done only when its tests exist and all of them pass; a metric, only when its number is
+  there and meets the target.
 - Reports the progress of each area in the job summary, with the reason for every item that is
   not done.
 - Draws an **SVG badge** for each area and one for the whole catalog, coloured by thresholds you
@@ -81,8 +84,6 @@ the list grew.
 
 The action writes files; your workflow decides where they go. This repository publishes them on
 GitHub Pages (see [Publishing on GitHub Pages](#publishing-on-github-pages)).
-
-Planned (see [Roadmap](#limitations-and-roadmap)): **metric JSON** files with a target.
 
 ## How it differs from existing actions
 
@@ -336,6 +337,15 @@ areas:
           - name: exports every user
             classname: tests/export.test.ts
         dropped: Replaced by the reports area # leaves the total, stays visible
+  - id: quality
+    title: Quality
+    items:
+      - id: quality.line-coverage
+        title: Tests run at least 80 % of the lines
+        evidence: metric # done when the number in the file meets the target
+        file: coverage/coverage-summary.json
+        field: total.lines.pct
+        min: 80
   - id: docs
     title: Documentation
     items:
@@ -345,16 +355,18 @@ areas:
         done: false
 ```
 
-| Field                      | Rule                                                                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `project`                  | The project's name. Required.                                                                                              |
-| `areas[].id`, `items[].id` | Lowercase letters and digits joined by `.` or `-`. Area ids are unique; item ids are unique across the whole file.         |
-| `title`                    | Required, not empty.                                                                                                       |
-| `evidence`                 | `junit` (proved by tests) or `manual` (decided by `done`). Required: there is no default.                                  |
-| `tests`                    | Optional, `junit` items only: tests chosen by `name` and, if needed, `classname`.                                          |
-| `done`                     | Required for `manual` items, and only for them: `true` or `false`.                                                         |
-| `dropped`                  | Optional: why the item was dropped. It leaves the total but stays in the file and the report.                              |
-| `badges.thresholds`        | Optional: badge colours, as `from` (a whole percentage, the first one 0, then increasing) and `color` ([Badges](#badges)). |
+| Field                      | Rule                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`                  | The project's name. Required.                                                                                                                           |
+| `areas[].id`, `items[].id` | Lowercase letters and digits joined by `.` or `-`. Area ids are unique; item ids are unique across the whole file.                                      |
+| `title`                    | Required, not empty.                                                                                                                                    |
+| `evidence`                 | `junit` (proved by tests), `metric` (a number and its target) or `manual` (decided by `done`). Required: there is no default.                           |
+| `tests`                    | Optional, `junit` items only: tests chosen by `name` and, if needed, `classname`.                                                                       |
+| `file`, `field`            | Required for `metric` items, and only for them: the JSON file, inside the repository, and the keys to the number ([Metrics](#metrics-from-json-files)). |
+| `min`, `max`               | `metric` items only, at least one of them: the lowest and the highest value that count as done, both included.                                          |
+| `done`                     | Required for `manual` items, and only for them: `true` or `false`.                                                                                      |
+| `dropped`                  | Optional: why the item was dropped. It leaves the total but stays in the file and the report.                                                           |
+| `badges.thresholds`        | Optional: badge colours, as `from` (a whole percentage, the first one 0, then increasing) and `color` ([Badges](#badges)).                              |
 
 Unknown fields are errors, so a misspelt field cannot be ignored silently. When the catalog is
 not valid, the step fails and lists every problem at once, with its line, column and field, in
@@ -362,7 +374,7 @@ the log and in the job summary. In a pull request they also show as annotations 
 (GitHub shows up to 10 per step):
 
 ```text
-Error: tests/fixtures/catalogs/invalid.yml:10:19 areas[0].items[0].evidence: must be "junit" or "manual", not "junti"
+Error: tests/fixtures/catalogs/invalid.yml:10:19 areas[0].items[0].evidence: must be "junit", "metric" or "manual", not "junti"
 Error: tests/fixtures/catalogs/invalid.yml:11:13 areas[0].items[1].id: must be lowercase letters and digits, joined by single "." or "-" (for example "api.get-user")
 Error: tests/fixtures/catalogs/invalid.yml:14:9 areas[0].items[2].title: missing required field
 Error: tests/fixtures/catalogs/invalid.yml:16:15 areas[0].items[2].done: must be true or false, not "yes"
@@ -379,7 +391,7 @@ Code (with the YAML extension) and JetBrains IDEs autocomplete fields and flag m
 type. The action still has the last word: the JSON Schema cannot check that ids are unique.
 
 This repository measures itself with its own [progress.yml](progress.yml): CI runs the action
-on it with the Vitest report of its own tests.
+on it with the Vitest report of its own tests and the coverage summary that Vitest writes.
 
 ## Linking tests to items
 
@@ -413,13 +425,53 @@ writes with the real tools:
 | Pester | `TestResult.Enabled = $true` and `TestResult.OutputFormat = 'JUnitXml'` (the default is NUnit) | `Describe.It`: put the tag in the `It` text. At the end of a `Describe` it would run into the dot before the test's name and become part of the id                                                          |
 | pytest | `--junitxml=reports/pytest.xml`                                                                | the function name, which cannot hold `@`: use a selector, or the id of a single `parametrize`, such as `ids=["@api.get"]`. Stacked `parametrize` ids are joined with `-`, which would become part of the id |
 
+## Metrics from JSON files
+
+Some goals are numbers: line coverage, a benchmark, the accuracy of a model. An item with
+`evidence: metric` reads one number from a JSON file that your build writes, and is **done when
+the number meets its target** ([ADR 0008](docs/adr/0008-judge-metric-items-by-a-number-and-a-target.md)):
+
+- `file`: the JSON file, relative to the repository root, with `/` between folders. It cannot
+  leave the repository: absolute paths, drive letters, `\` and `..` are errors in the catalog.
+- `field`: the keys down to the number, joined by dots, such as `total.lines.pct`. A whole number
+  picks an entry of a list (`runs.0.accuracy`). Only keys the file itself holds are followed.
+- `min`, `max`: the target, at least one of them. Both ends are included: with `min: 80`,
+  exactly 80 is done.
+
+What each case gives:
+
+| Case                                               | Result                                                                       |
+| -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| The number meets the target                        | Done                                                                         |
+| The number misses it                               | "Target missed", such as `75 is below the minimum of 80`                     |
+| No number at the field (missing key, text, `null`) | "No value", with a warning: usually a typo in the field                      |
+| The file is missing, or is not valid JSON          | The step fails before writing anything, like a reports pattern with no match |
+
+For coverage, Vitest and Jest (Istanbul) write `coverage/coverage-summary.json` with the
+`json-summary` reporter; its `total` holds `lines`, `statements`, `functions` and `branches`,
+each with a `pct`. With Vitest:
+
+```yaml
+- run: >-
+    npx vitest run --coverage.enabled --coverage.reporter=json-summary
+    --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
+- uses: zxxdev/roadmap-badges@main
+  if: ${{ !cancelled() }}
+  with:
+    reports: reports/*.xml
+```
+
+The report shows each metric's value, its target and where it was read from. This repository
+uses one to check its own line coverage, and CI runs the action on
+[example metric files](tests/fixtures/metrics) with the result worked out by hand.
+
 ## How it works
 
 ```mermaid
 flowchart LR
   A[progress.yml] --> R[roadmap-badges]
   B[JUnit XML reports] --> R
-  C[metric JSON files] -.-> R
+  C[metric JSON files] --> R
   R --> S[job summary]
   R --> D[SVG badges]
   R --> P[progress map and report]
@@ -430,8 +482,7 @@ flowchart LR
   W -. next run .-> H0
 ```
 
-Solid lines exist today; the dotted input is planned, and the dotted loop is the workflow, not
-the action. The code is in these parts:
+The dotted loop is the workflow, not the action. The code is in these parts:
 
 - `src/catalog/`: the catalog's rules, written once with [zod](https://zod.dev/)
   (`schema.ts`), and the reader (`parse.ts`), which parses the YAML with
@@ -441,9 +492,11 @@ the action. The code is in these parts:
   the whole tree (suites can be nested), counts the `<testcase>` elements instead of trusting the
   totals some tools write, and parses with [sax](https://github.com/isaacs/sax-js) in strict
   mode ([ADR 0004](docs/adr/0004-read-junit-reports-with-sax.md)).
+- `src/evidence/metric.ts`: finds the number at a metric's field in a parsed JSON file and
+  compares it with the target, as pure functions; `main.ts` reads and parses each file once.
 - `src/evidence/evaluate.ts`: links tests to items and decides which items are done. It is a
-  pure function of the catalog and the test cases, with no files or clock, so the rule is where
-  most of the tests are.
+  pure function of the catalog, the test cases and the parsed metric files, with no files or
+  clock, so the rule is where most of the tests are.
 - `src/badges/`: draws the badges as SVG text, with no drawing library
   ([ADR 0005](docs/adr/0005-draw-badges-by-hand-with-font-metrics.md)). Each box is as wide as
   its text, measured with the advance widths of DejaVu Sans, which `scripts/font-widths.ts` reads
@@ -484,22 +537,26 @@ Rollup bundles them, with their dependencies, into `dist/index.js`, which is wha
 - [0007](docs/adr/0007-keep-the-history-as-json-in-the-pages-branch.md): the history is a JSON
   file in the Pages branch; the action computes it and the workflow publishes it; only pushes to
   the default branch add points, and a file that cannot be read is never overwritten.
+- [0008](docs/adr/0008-judge-metric-items-by-a-number-and-a-target.md): metric items read one
+  number by dotted keys, with an inclusive target; no number means not done, and a missing or
+  broken file fails the step.
 
 ## Quality
 
 On every pull request and push to `main`, CI:
 
 - checks formatting (Prettier), lints with type-aware rules (typescript-eslint) and type checks;
-- runs the unit tests (Vitest), including one that fails if `schema/progress.schema.json` no
+- runs the unit tests (Vitest) with line coverage, including one that fails if `schema/progress.schema.json` no
   longer matches the rules in the source, and snapshot tests that compare each badge with a
   committed file (the example badges and the map on this page are those files), and the report
   for the example reports and for hostile text;
 - rebuilds `dist/index.js` and `dist/licenses.txt` and fails if they differ from the committed
   ones;
 - runs the action itself from the checkout: on this repository's catalog with the report of its
-  own tests, in strict mode; on the example reports from Vitest, Pester and pytest, checking the
-  result worked out by hand; and on an invalid catalog, a missing one, a pattern with no reports
-  and a misspelt tag in strict mode, checking that each fails, and that the examples get one
+  own tests and its coverage summary, in strict mode; on the example reports from Vitest, Pester
+  and pytest and on the example metric files, checking the results worked out by hand; and on an
+  invalid catalog, a missing one, a pattern with no reports, a missing metric file and a misspelt
+  tag in strict mode, checking that each fails, and that the examples get one
   badge per area plus the overall one, the map, the report and the history; on an example
   history, checking that only a push to `main` adds a point; and on a broken history, checking
   that the step fails and writes nothing;
@@ -579,6 +636,10 @@ code in a reader's browser. Links in it are built only from values that GitHub s
 match what GitHub would set, and from test file paths that are relative, have no `..` and exist
 in the repository; each part of a path is URL-encoded.
 
+Metric files are read only at paths the catalog's rules allow: relative, inside the repository,
+without `..`. They are parsed with `JSON.parse`, a file over 50 MB is refused unparsed, and the
+field only follows the file's own keys, never inherited ones such as `constructor`.
+
 The history file is read as data with `JSON.parse` and checked against its schema; a file over 50
 MB is refused unread. The history page and chart are built like the report: every text from the
 catalog is cleaned and escaped, the page has the same Content Security Policy, and commit links
@@ -621,6 +682,9 @@ limits:
   If that run is re-run later, its point is recorded with the time of the re-run.
 - The history knows items by id. Renaming an item's id looks like one item stopping being done and
   another becoming done.
+- A metric's field cannot reach a key that contains a dot, such as the per-file entries of a
+  coverage summary; the `total` entry works. The action checks the number against its target,
+  not how it was measured: the file and the step that writes it are in the repository to read.
 
 Planned, in order:
 
@@ -630,8 +694,9 @@ Planned, in order:
 3. ~~Badges: SVG with accessible text.~~ Done.
 4. ~~Progress map and HTML report, published on GitHub Pages with the badges.~~ Done.
 5. ~~History in the Pages branch, with a chart and a 7-day badge.~~ Done.
-6. Version 1.0: metric files, a catalog built from an OpenAPI specification, more examples and
-   the Marketplace listing.
+6. ~~Metric items: a number from a JSON file and its target.~~ Done.
+7. A catalog area built from an OpenAPI specification.
+8. Version 1.0: more examples (Playwright, pytest, Maven) and the Marketplace listing.
 
 ## License
 

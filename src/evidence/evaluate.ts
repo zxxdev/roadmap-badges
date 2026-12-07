@@ -6,10 +6,18 @@
  * The rule (docs/adr/0003): an item proved by tests is done when at least one
  * test is linked to it and all its linked tests pass. A missing, skipped or
  * failed test means not done, never "unknown": otherwise deleting or skipping
- * a test would raise the percentage.
+ * a test would raise the percentage. A metric item (docs/adr/0008) follows the
+ * same idea: done only when its number is there and meets the target.
  */
 import type { Catalog, CatalogItem } from "../catalog/schema.js";
 import type { TestCase, TestStatus } from "./junit.js";
+import { meetsTarget, readMetric } from "./metric.js";
+
+/**
+ * The metric files the catalog names, already parsed, by their path as the
+ * catalog writes it. Reading them is main.ts's job.
+ */
+export type MetricFiles = ReadonlyMap<string, unknown>;
 
 /** One test after merging every time it appears in the reports. */
 export interface Test {
@@ -31,14 +39,36 @@ export interface Test {
  * - skipped: a linked test was skipped.
  * - no-tests: no test is linked to it.
  * - not-done: a manual item whose done flag is false.
+ * - missed-target: a metric item whose number misses its target.
+ * - no-value: a metric item with no number at its field.
  * - dropped: left out of the total, with the reason in the catalog.
  */
 export type ItemStatus =
-  "done" | "failed" | "missing-tests" | "skipped" | "no-tests" | "not-done" | "dropped";
+  | "done"
+  | "failed"
+  | "missing-tests"
+  | "skipped"
+  | "no-tests"
+  | "not-done"
+  | "missed-target"
+  | "no-value"
+  | "dropped";
 
 export interface TestSelector {
   name: string;
   classname?: string | undefined;
+}
+
+/** What a metric item read, for the report. */
+export interface MetricResult {
+  file: string;
+  field: string;
+  min?: number | undefined;
+  max?: number | undefined;
+  /** The number read, when there is one. */
+  value?: number | undefined;
+  /** Why there is no number, when there is none. */
+  problem?: string | undefined;
 }
 
 export interface ItemResult {
@@ -52,6 +82,8 @@ export interface ItemResult {
   tests: Test[];
   /** Selectors that matched no test. */
   missing: TestSelector[];
+  /** For metric items: the number read and its target. */
+  metric?: MetricResult | undefined;
 }
 
 export interface Progress {
@@ -121,7 +153,11 @@ export function mergeTests(cases: readonly TestCase[]): Test[] {
   return [...tests.values()];
 }
 
-export function evaluate(catalog: Catalog, cases: readonly TestCase[]): Evaluation {
+export function evaluate(
+  catalog: Catalog,
+  cases: readonly TestCase[],
+  metrics: MetricFiles = new Map(),
+): Evaluation {
   const tests = mergeTests(cases);
   const ids = new Set(catalog.areas.flatMap((area) => area.items.map((item) => item.id)));
 
@@ -137,7 +173,7 @@ export function evaluate(catalog: Catalog, cases: readonly TestCase[]): Evaluati
   for (const test of tests) append(byName, test.name, test);
 
   const areas = catalog.areas.map((area): AreaResult => {
-    const items = area.items.map((item) => judge(item, tagged, byName));
+    const items = area.items.map((item) => judge(item, tagged, byName, metrics));
     return {
       id: area.id,
       title: area.title,
@@ -159,6 +195,7 @@ function judge(
   item: CatalogItem,
   tagged: ReadonlyMap<string, Test[]>,
   byName: ReadonlyMap<string, Test[]>,
+  metrics: MetricFiles,
 ): ItemResult {
   const result: ItemResult = {
     id: item.id,
@@ -171,6 +208,22 @@ function judge(
 
   if (item.evidence === "manual") {
     result.status = item.done ? "done" : "not-done";
+  } else if (item.evidence === "metric") {
+    const { file, field, min, max } = item;
+    const metric: MetricResult = { file, field, min, max };
+    // main.ts reads the file of every item that counts; a dropped item's file
+    // is not read, and its status becomes "dropped" below anyway.
+    const read = metrics.has(file)
+      ? readMetric(metrics.get(file), field)
+      : { ok: false as const, problem: `${file} was not read` };
+    if (read.ok) {
+      metric.value = read.value;
+      result.status = meetsTarget(read.value, { min, max }) ? "done" : "missed-target";
+    } else {
+      metric.problem = read.problem;
+      result.status = "no-value";
+    }
+    result.metric = metric;
   } else {
     const linked = new Set(tagged.get(item.id));
     for (const selector of item.tests ?? []) {

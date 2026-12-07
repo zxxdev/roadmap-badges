@@ -27,6 +27,11 @@ updates:
           - "@rollup/*"
           - "typescript"
           - "tslib"
+      # @vitest/coverage-v8 must be the same version as vitest, so they move together.
+      test:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
       lint-and-format:
         patterns:
           - "eslint"

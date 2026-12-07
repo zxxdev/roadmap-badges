@@ -33,6 +33,10 @@ const MAX_ALIAS_COUNT = 100;
 const FIELD_HINTS: Record<string, string> = {
   done: "only manual items have it",
   tests: "only junit items have it",
+  file: "only metric items have it",
+  field: "only metric items have it",
+  min: "only metric items have it",
+  max: "only metric items have it",
 };
 
 export function parseCatalog(text: string): ParseResult {
@@ -114,7 +118,8 @@ function describeIssue(
     // field at the end of the path; older versions pointed at the item itself.
     const evidencePath = path.at(-1) === "evidence" ? path : [...path, "evidence"];
     const value = valueAt(data, evidencePath);
-    const options = EVIDENCE_TYPES.map((type) => `"${type}"`).join(" or ");
+    const quoted = EVIDENCE_TYPES.map((type) => `"${type}"`);
+    const options = `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1) ?? ""}`;
     return [
       {
         ...at(nodeOffset(doc, evidencePath)),
@@ -231,7 +236,7 @@ export function fieldName(path: Path): string {
 function typeName(expected: string): string {
   const names: Record<string, string> = {
     string: "text",
-    number: "a whole number",
+    number: "a number",
     int: "a whole number",
     boolean: "true or false",
     array: "a list",

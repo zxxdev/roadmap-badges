@@ -4,6 +4,7 @@
  */
 import type { ItemResult, ItemStatus } from "../evidence/evaluate.js";
 import type { TestStatus } from "../evidence/junit.js";
+import { missWords } from "../evidence/metric.js";
 
 /** A short name for each item result. */
 export const STATUS_LABELS: Record<ItemStatus, string> = {
@@ -13,6 +14,8 @@ export const STATUS_LABELS: Record<ItemStatus, string> = {
   skipped: "Skipped",
   "no-tests": "No tests",
   "not-done": "Not done",
+  "missed-target": "Target missed",
+  "no-value": "No value",
   dropped: "Dropped",
 };
 
@@ -41,6 +44,8 @@ export function mapGroup(status: ItemStatus): MapGroup {
     case "skipped":
     case "no-tests":
     case "not-done":
+    case "missed-target":
+    case "no-value":
       return "pending";
   }
 }
@@ -63,6 +68,12 @@ export function why(item: ItemResult): string {
       return `no test is tagged @${item.id}`;
     case "not-done":
       return "marked as not done";
+    case "missed-target":
+      return item.metric?.value === undefined ? "" : missWords(item.metric.value, item.metric);
+    case "no-value":
+      return item.metric === undefined
+        ? ""
+        : `no number in ${item.metric.file}: ${item.metric.problem ?? "unknown reason"}`;
     case "done":
     case "dropped":
       return "";

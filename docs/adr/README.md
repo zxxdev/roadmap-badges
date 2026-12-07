@@ -12,3 +12,4 @@ costs. New records copy [template.md](template.md) and take the next number.
 | [0005](0005-draw-badges-by-hand-with-font-metrics.md)        | Draw the badges by hand, sized with widths read from a font file                | accepted |
 | [0006](0006-publish-the-report-from-a-gh-pages-branch.md)    | Keep the published report in a gh-pages branch and deploy it with Pages actions | accepted |
 | [0007](0007-keep-the-history-as-json-in-the-pages-branch.md) | Keep the history as a JSON file in the Pages branch, computed by the action     | accepted |
+| [0008](0008-judge-metric-items-by-a-number-and-a-target.md)  | Judge metric items by a number read from JSON and an inclusive target           | accepted |

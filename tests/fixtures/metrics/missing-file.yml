@@ -1,0 +1,12 @@
+# A metric item whose file does not exist: the step must fail.
+project: metric-examples
+areas:
+  - id: quality
+    title: Quality
+    items:
+      - id: quality.lines
+        title: Line coverage of at least 80 %
+        evidence: metric
+        file: tests/fixtures/metrics/no-such-file.json
+        field: total.lines.pct
+        min: 80

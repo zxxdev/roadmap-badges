@@ -72,10 +72,80 @@ const manualItem = z
   })
   .meta({ title: "Item decided by hand" });
 
-/** The kinds of evidence an item can have, in the order the docs list them. */
-export const EVIDENCE_TYPES = ["junit", "manual"] as const;
+/**
+ * A file inside the repository: a relative path with forward slashes, without
+ * empty, "." or ".." parts, so a catalog can never point the action at a file
+ * outside the checkout. One expression, so editors get the same rule from the
+ * JSON Schema. In order, it refuses: any control character (a line break
+ * would stop the other checks, which use "."), a drive letter, a first part that is "."
+ * or "..", a later part that is, an empty part ("//"), a trailing "/", and a
+ * leading "/", "\" or space; and a "\" anywhere.
+ */
+export const RELATIVE_PATH =
+  /^(?![\s\S]*\p{Cc})(?![A-Za-z]:)(?!\.\.?(?:\/|$))(?!.*\/\.\.?(?:\/|$))(?!.*\/\/)(?!.*\/$)[^/\\\s][^\\]*$/u;
+const PATH_RULE =
+  'must be a path inside the repository with "/" between folders, such as "coverage/coverage-summary.json"';
 
-const item = z.discriminatedUnion("evidence", [junitItem, manualItem]);
+/**
+ * Where the number is in the JSON file: keys joined by dots, such as
+ * "total.lines.pct". A key that is a whole number picks an entry of a list.
+ */
+export const FIELD_PATTERN = /^[^.\s]+(?:\.[^.\s]+)*$/;
+const FIELD_RULE = 'must be keys joined by single dots, without spaces, such as "total.lines.pct"';
+
+const metricFile = z
+  .string()
+  .max(500, { error: "must be at most 500 characters" })
+  .regex(RELATIVE_PATH, { error: PATH_RULE })
+  .meta({
+    description:
+      'The JSON file with the number, relative to the repository root, such as "coverage/coverage-summary.json".',
+  });
+
+/** zod 4 refuses Infinity and NaN, which YAML can write as .inf and .nan. */
+const target = (description: string) => z.number().optional().meta({ description });
+
+const metricItem = z
+  .strictObject({
+    id: id("Unique id of the item."),
+    title: text("What the item is, in a few words."),
+    evidence: z.literal("metric").meta({
+      description: "Done when a number read from a JSON file meets its target.",
+    }),
+    file: metricFile,
+    field: z
+      .string()
+      .max(200, { error: "must be at most 200 characters" })
+      .regex(FIELD_PATTERN, { error: FIELD_RULE })
+      .meta({
+        description:
+          'Where the number is in the file: keys joined by dots, such as "total.lines.pct". A whole number picks an entry of a list.',
+      }),
+    min: target("The lowest value that counts as done, included."),
+    max: target("The highest value that counts as done, included."),
+    dropped: dropped.optional(),
+  })
+  .superRefine((item, ctx) => {
+    if (item.min === undefined && item.max === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["min"],
+        message: "needs a target: min, max or both",
+      });
+    } else if (item.min !== undefined && item.max !== undefined && item.min > item.max) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["max"],
+        message: `must not be below min (${String(item.min)})`,
+      });
+    }
+  })
+  .meta({ title: "Item measured by a number" });
+
+/** The kinds of evidence an item can have, in the order the docs list them. */
+export const EVIDENCE_TYPES = ["junit", "metric", "manual"] as const;
+
+const item = z.discriminatedUnion("evidence", [junitItem, metricItem, manualItem]);
 
 const area = z
   .strictObject({
