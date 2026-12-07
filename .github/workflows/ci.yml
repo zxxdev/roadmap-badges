@@ -223,7 +223,7 @@ jobs:
         run: |
           test "$COUNTS" = "3/15/1/6/40" || { echo "::error::expected areas/items/dropped/done/percent 3/15/1/6/40, got '$COUNTS'"; exit 1; }
           test "$METRIC_COUNTS" = "2/4/2/50" || { echo "::error::expected metric areas/items/done/percent 2/4/2/50, got '$METRIC_COUNTS'"; exit 1; }
-          grep -q '<strong>312</strong> <span class="note">· target ≤ 250</span>' metrics-example/progress.html || { echo "::error::the metric report does not show the missed latency and its target"; exit 1; }
+          grep -q '<strong class="value">312</strong> <span class="note">· target ≤ 250</span>' metrics-example/progress.html || { echo "::error::the metric report does not show the missed latency and its target"; exit 1; }
           test "$MISSING_METRIC" = "failure" || { echo "::error::a missing metric file should fail, got '$MISSING_METRIC'"; exit 1; }
           test ! -e missing-metric || { echo "::error::the run with a missing metric file wrote files"; exit 1; }
           test "$INVALID" = "failure" || { echo "::error::the invalid catalog should fail, got '$INVALID'"; exit 1; }
