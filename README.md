@@ -355,18 +355,18 @@ areas:
         done: false
 ```
 
-| Field                      | Rule                                                                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `project`                  | The project's name. Required.                                                                                              |
-| `areas[].id`, `items[].id` | Lowercase letters and digits joined by `.` or `-`. Area ids are unique; item ids are unique across the whole file.         |
-| `title`                    | Required, not empty.                                                                                                       |
-| `evidence`                 | `junit` (proved by tests), `metric` (a number and its target) or `manual` (decided by `done`). Required: there is no default. |
-| `tests`                    | Optional, `junit` items only: tests chosen by `name` and, if needed, `classname`.                                          |
+| Field                      | Rule                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`                  | The project's name. Required.                                                                                                                           |
+| `areas[].id`, `items[].id` | Lowercase letters and digits joined by `.` or `-`. Area ids are unique; item ids are unique across the whole file.                                      |
+| `title`                    | Required, not empty.                                                                                                                                    |
+| `evidence`                 | `junit` (proved by tests), `metric` (a number and its target) or `manual` (decided by `done`). Required: there is no default.                           |
+| `tests`                    | Optional, `junit` items only: tests chosen by `name` and, if needed, `classname`.                                                                       |
 | `file`, `field`            | Required for `metric` items, and only for them: the JSON file, inside the repository, and the keys to the number ([Metrics](#metrics-from-json-files)). |
-| `min`, `max`               | `metric` items only, at least one of them: the lowest and the highest value that count as done, both included.            |
-| `done`                     | Required for `manual` items, and only for them: `true` or `false`.                                                         |
-| `dropped`                  | Optional: why the item was dropped. It leaves the total but stays in the file and the report.                              |
-| `badges.thresholds`        | Optional: badge colours, as `from` (a whole percentage, the first one 0, then increasing) and `color` ([Badges](#badges)). |
+| `min`, `max`               | `metric` items only, at least one of them: the lowest and the highest value that count as done, both included.                                          |
+| `done`                     | Required for `manual` items, and only for them: `true` or `false`.                                                                                      |
+| `dropped`                  | Optional: why the item was dropped. It leaves the total but stays in the file and the report.                                                           |
+| `badges.thresholds`        | Optional: badge colours, as `from` (a whole percentage, the first one 0, then increasing) and `color` ([Badges](#badges)).                              |
 
 Unknown fields are errors, so a misspelt field cannot be ignored silently. When the catalog is
 not valid, the step fails and lists every problem at once, with its line, column and field, in
@@ -440,11 +440,11 @@ the number meets its target** ([ADR 0008](docs/adr/0008-judge-metric-items-by-a-
 
 What each case gives:
 
-| Case                                               | Result                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------- |
-| The number meets the target                        | Done                                                                |
-| The number misses it                               | "Target missed", such as `75 is below the minimum of 80`            |
-| No number at the field (missing key, text, `null`) | "No value", with a warning: usually a typo in the field             |
+| Case                                               | Result                                                                       |
+| -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| The number meets the target                        | Done                                                                         |
+| The number misses it                               | "Target missed", such as `75 is below the minimum of 80`                     |
+| No number at the field (missing key, text, `null`) | "No value", with a warning: usually a typo in the field                      |
 | The file is missing, or is not valid JSON          | The step fails before writing anything, like a reports pattern with no match |
 
 For coverage, Vitest and Jest (Istanbul) write `coverage/coverage-summary.json` with the

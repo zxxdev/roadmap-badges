@@ -42905,6 +42905,11 @@ function sortByPosition(errors) {
  * that the file itself holds are followed, never inherited ones: "constructor"
  * or "__proto__" in a field cannot reach anything that is not in the JSON.
  */
+/**
+ * A metric file larger than this is refused before it is parsed, as the
+ * history is: a coverage summary of a large project is a few megabytes.
+ */
+const MAX_METRIC_CHARS = 50 * 1024 * 1024;
 function readMetric(data, field) {
     const keys = field.split(".");
     let current = data;
@@ -46696,6 +46701,10 @@ async function readMetrics(runner, catalog) {
         const text = runner.readFile(item.file);
         if (text === undefined) {
             problems.push(`no metric file at ${item.file}, which ${item.id} reads`);
+            continue;
+        }
+        if (text.length > MAX_METRIC_CHARS) {
+            problems.push(`${item.file} is larger than ${String(MAX_METRIC_CHARS / 1024 / 1024)} MB`);
             continue;
         }
         try {
