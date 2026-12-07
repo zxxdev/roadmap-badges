@@ -527,7 +527,9 @@ areas:
     );
     const html = done.written["roadmap-badges/progress.html"] ?? "";
     expect(html).toContain('<span class="pill pending">Target missed</span>');
-    expect(html).toContain('<strong class="value">84.5</strong> <span class="note">· target ≥ 80</span>');
+    expect(html).toContain(
+      '<strong class="value">84.5</strong> <span class="note">· target ≥ 80</span>',
+    );
     expect(html).toContain("coverage/coverage-summary.json →&nbsp;total.lines.pct");
     expect(html).toContain("2 metric files");
     expect(html).not.toContain("tests in the reports");

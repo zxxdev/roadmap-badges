@@ -45911,7 +45911,15 @@ function renderReport(catalog, result, options) {
         if (run !== undefined)
             meta.push(`<a href="${escapeXml(run)}">workflow run</a>`);
     }
-    meta.push(`${plural(result.tests.length, "test")} in the reports`);
+    const metricFiles = new Set(result.areas
+        .flatMap((area) => area.items)
+        .flatMap((item) => item.metric !== undefined && item.status !== "dropped" ? [item.metric.file] : []));
+    // A catalog of metrics only reads no reports: "0 tests" would only confuse.
+    if (result.tests.length > 0 || metricFiles.size === 0) {
+        meta.push(`${plural(result.tests.length, "test")} in the reports`);
+    }
+    if (metricFiles.size > 0)
+        meta.push(plural(metricFiles.size, "metric file"));
     if (options.history === true)
         meta.push('<a href="history.html">history</a>');
     const lead = `<strong>${escapeXml(progressWords(result))}</strong>` +
@@ -46048,14 +46056,15 @@ function testsCell(item, options) {
  */
 function metricCell(metric, status) {
     const value = metric.value !== undefined
-        ? `<strong>${escapeXml(formatNumber(metric.value, metric.min ?? metric.max))}</strong>`
+        ? `<strong class="value">${escapeXml(formatNumber(metric.value, metric.min ?? metric.max))}</strong>`
         : status === "dropped"
-            ? "not read"
-            : "no number";
+            ? '<span class="none">not read</span>'
+            : '<span class="none">no number</span>';
+    // The no-break space keeps the arrow with the field when the line wraps.
     return ('<ul class="tests">' +
         `<li><span class="test label">Value</span> <span class="name">${value} ` +
         `<span class="note">· target ${escapeXml(targetWords(metric))}</span></span></li>` +
-        `<li><span class="test label">From</span> <span class="file">${h$1(metric.file, 200)} → ${h$1(metric.field, 200)}</span></li>` +
+        `<li><span class="test label">From</span> <span class="file">${h$1(metric.file, 200)} →&nbsp;${h$1(metric.field, 200)}</span></li>` +
         "</ul>");
 }
 function list(lines) {
@@ -46138,7 +46147,8 @@ thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2
 .pill.failed,.test.failed,.test.error{color:var(--failed);background:var(--failed-bg)}
 .pill.pending,.pill.dropped,.test.skipped,.test.missing{color:var(--pending);background:var(--pending-bg)}
 .pill.dropped{text-decoration:line-through}
-.test.label{color:var(--fg);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.test.label{color:var(--muted);background:none;box-shadow:none;padding:1px 0;min-width:40px}
+.value{font-variant-numeric:tabular-nums}
 .tests,.orphans{margin:0;padding:0;list-style:none}
 .tests li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;margin:0 0 6px;overflow-wrap:anywhere}
 .tests .name,.tests .file,.tests .note{grid-column:2}
