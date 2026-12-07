@@ -23,7 +23,10 @@ export function readMetric(data: unknown, field: string): MetricRead {
     const where = index === 0 ? "the top level" : keys.slice(0, index).join(".");
     if (Array.isArray(current)) {
       if (!/^(?:0|[1-9][0-9]*)$/.test(key)) {
-        return { ok: false, problem: `${where} is a list, so "${key}" must be a position (0, 1, …)` };
+        return {
+          ok: false,
+          problem: `${where} is a list, so "${key}" must be a position (0, 1, …)`,
+        };
       }
       const position = Number(key);
       if (position >= current.length) {

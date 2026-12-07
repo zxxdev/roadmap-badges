@@ -168,7 +168,11 @@ describe("evaluate: metric items @evidence.metric", () => {
   });
 
   it("is not done when there is no number at the field, never unknown", () => {
-    const result = evaluate(catalog(metric("quality.typo", { field: "total.line.pct" })), [], FILES);
+    const result = evaluate(
+      catalog(metric("quality.typo", { field: "total.line.pct" })),
+      [],
+      FILES,
+    );
     const item = result.areas[0]?.items[0];
 
     expect(item?.status).toBe("no-value");
@@ -185,7 +189,10 @@ describe("evaluate: metric items @evidence.metric", () => {
 
   it("leaves a dropped metric out of the total without reading it", () => {
     const result = evaluate(
-      catalog(metric("quality.lines"), metric("quality.old", { file: "old.json", dropped: "Gone" })),
+      catalog(
+        metric("quality.lines"),
+        metric("quality.old", { file: "old.json", dropped: "Gone" }),
+      ),
       [],
       FILES,
     );
@@ -281,7 +288,10 @@ describe("parseCatalog: metric items @catalog.read", () => {
       "coverage//x.json",
     ]) {
       const errors = errorsOf(metricCatalog(`file: "${file}"`, "field: pct", "min: 1"));
-      expect(errors.map(([field]) => field), file).toEqual(["areas[0].items[0].file"]);
+      expect(
+        errors.map(([field]) => field),
+        file,
+      ).toEqual(["areas[0].items[0].file"]);
     }
   });
 

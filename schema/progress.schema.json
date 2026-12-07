@@ -137,6 +137,61 @@
                     },
                     "evidence": {
                       "type": "string",
+                      "const": "metric",
+                      "description": "Done when a number read from a JSON file meets its target."
+                    },
+                    "file": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "pattern": "^(?![A-Za-z]:)(?!\\.\\.?(?:\\/|$))(?!.*\\/\\.\\.?(?:\\/|$))(?!.*\\/\\/)(?!.*\\/$)[^/\\\\\\s][^\\\\]*$",
+                      "description": "The JSON file with the number, relative to the repository root, such as \"coverage/coverage-summary.json\"."
+                    },
+                    "field": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^[^.\\s]+(?:\\.[^.\\s]+)*$",
+                      "description": "Where the number is in the file: keys joined by dots, such as \"total.lines.pct\". A whole number picks an entry of a list."
+                    },
+                    "min": {
+                      "description": "The lowest value that counts as done, included.",
+                      "type": "number"
+                    },
+                    "max": {
+                      "description": "The highest value that counts as done, included.",
+                      "type": "number"
+                    },
+                    "dropped": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Why the item was dropped. A dropped item leaves the total but stays in the report with this reason."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "evidence",
+                    "file",
+                    "field"
+                  ],
+                  "additionalProperties": false,
+                  "title": "Item measured by a number"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$",
+                      "description": "Unique id of the item. Lowercase letters and digits joined by \".\" or \"-\"."
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "What the item is, in a few words."
+                    },
+                    "evidence": {
+                      "type": "string",
                       "const": "manual",
                       "description": "Decided by the done flag. Use it only for what no test can check."
                     },

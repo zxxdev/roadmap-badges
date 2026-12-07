@@ -90,8 +90,7 @@ const PATH_RULE =
  * "total.lines.pct". A key that is a whole number picks an entry of a list.
  */
 export const FIELD_PATTERN = /^[^.\s]+(?:\.[^.\s]+)*$/;
-const FIELD_RULE =
-  'must be keys joined by single dots, without spaces, such as "total.lines.pct"';
+const FIELD_RULE = 'must be keys joined by single dots, without spaces, such as "total.lines.pct"';
 
 const metricFile = z
   .string()

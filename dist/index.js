@@ -30283,7 +30283,7 @@ function datetime$1(args) {
 }
 // the unbounded form of `string()` as a literal, so every plain string shares one instance instead of building its own
 const anyString = /^[\s\S]{0,}$/;
-const number = /^-?\d+(?:\.\d+)?$/;
+const number$1 = /^-?\d+(?:\.\d+)?$/;
 const boolean$1 = /^(?:true|false)$/i;
 // regex for string with no uppercase letters
 const lowercase = /^[^A-Z]*$/;
@@ -31222,7 +31222,7 @@ const $ZodJWT = /*@__PURE__*/ $constructor("$ZodJWT", (inst, def) => {
 });
 const $ZodNumber = /*@__PURE__*/ $constructor("$ZodNumber", (inst, def) => {
     $ZodType.init(inst, def);
-    inst._zod.pattern = number;
+    inst._zod.pattern = number$1;
     inst._zod.parse = (payload, _ctx) => {
         if (def.coerce)
             try {
@@ -33053,6 +33053,10 @@ function _isoDuration(Class, params) {
         check: "string_format",
         ...normalizeParams(params),
     });
+}
+// @__NO_SIDE_EFFECTS__
+function _number(Class, params) {
+    return new Class(snapshotChecks({ type: "number", checks: [], ...normalizeParams(params) }));
 }
 // @__NO_SIDE_EFFECTS__
 function _int(Class, params) {
@@ -34990,6 +34994,9 @@ const ZodNumber = /*@__PURE__*/ $constructor("ZodNumber", (inst, def) => {
         return this;
     },
 }));
+function number(params) {
+    return _number(ZodNumber, params);
+}
 const ZodNumberFormat = /*@__PURE__*/ $constructor("ZodNumberFormat", (inst, def) => {
     $ZodNumberFormat.init(inst, def);
     ZodNumber.init(inst, def);
@@ -35443,9 +35450,67 @@ const manualItem = strictObject({
     dropped: dropped.optional(),
 })
     .meta({ title: "Item decided by hand" });
+/**
+ * A file inside the repository: a relative path with forward slashes, without
+ * empty, "." or ".." parts, so a catalog can never point the action at a file
+ * outside the checkout. One expression, so editors get the same rule from the
+ * JSON Schema. In order, it refuses: a drive letter, a first part that is "."
+ * or "..", a later part that is, an empty part ("//"), a trailing "/", and a
+ * leading "/", "\" or space; and a "\" anywhere.
+ */
+const RELATIVE_PATH = /^(?![A-Za-z]:)(?!\.\.?(?:\/|$))(?!.*\/\.\.?(?:\/|$))(?!.*\/\/)(?!.*\/$)[^/\\\s][^\\]*$/;
+const PATH_RULE = 'must be a path inside the repository with "/" between folders, such as "coverage/coverage-summary.json"';
+/**
+ * Where the number is in the JSON file: keys joined by dots, such as
+ * "total.lines.pct". A key that is a whole number picks an entry of a list.
+ */
+const FIELD_PATTERN = /^[^.\s]+(?:\.[^.\s]+)*$/;
+const FIELD_RULE = 'must be keys joined by single dots, without spaces, such as "total.lines.pct"';
+const metricFile = string$1()
+    .max(500, { error: "must be at most 500 characters" })
+    .regex(RELATIVE_PATH, { error: PATH_RULE })
+    .meta({
+    description: 'The JSON file with the number, relative to the repository root, such as "coverage/coverage-summary.json".',
+});
+/** zod 4 refuses Infinity and NaN, which YAML can write as .inf and .nan. */
+const target = (description) => number().optional().meta({ description });
+const metricItem = strictObject({
+    id: id$1("Unique id of the item."),
+    title: text$2("What the item is, in a few words."),
+    evidence: literal("metric").meta({
+        description: "Done when a number read from a JSON file meets its target.",
+    }),
+    file: metricFile,
+    field: string$1()
+        .max(200, { error: "must be at most 200 characters" })
+        .regex(FIELD_PATTERN, { error: FIELD_RULE })
+        .meta({
+        description: 'Where the number is in the file: keys joined by dots, such as "total.lines.pct". A whole number picks an entry of a list.',
+    }),
+    min: target("The lowest value that counts as done, included."),
+    max: target("The highest value that counts as done, included."),
+    dropped: dropped.optional(),
+})
+    .superRefine((item, ctx) => {
+    if (item.min === undefined && item.max === undefined) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["min"],
+            message: "needs a target: min, max or both",
+        });
+    }
+    else if (item.min !== undefined && item.max !== undefined && item.min > item.max) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["max"],
+            message: `must not be below min (${String(item.min)})`,
+        });
+    }
+})
+    .meta({ title: "Item measured by a number" });
 /** The kinds of evidence an item can have, in the order the docs list them. */
-const EVIDENCE_TYPES = ["junit", "manual"];
-const item = discriminatedUnion("evidence", [junitItem, manualItem]);
+const EVIDENCE_TYPES = ["junit", "metric", "manual"];
+const item = discriminatedUnion("evidence", [junitItem, metricItem, manualItem]);
 const area = strictObject({
     id: id$1("Unique id of the area; it names the area's badge file."),
     title: text$2("The area's name, shown on its badge and in the report."),
@@ -35690,7 +35755,7 @@ function buildBadges(catalog, result) {
         label,
         message: progress.percent === null ? "no items" : `${String(progress.percent)}%`,
         color: colorFor(progress.percent, thresholds),
-        title: `${cleanText(subject, MAX_SUBJECT)}: ${describe(progress)}`,
+        title: `${cleanText(subject, MAX_SUBJECT)}: ${describe$1(progress)}`,
     });
     return [
         { name: "badge.svg", svg: draw(OVERALL_LABEL, `${catalog.project} progress`, result) },
@@ -35701,7 +35766,7 @@ function buildBadges(catalog, result) {
     ];
 }
 /** "75% (3 of 4 items done)", or "no items to count". */
-function describe({ done, total, percent }) {
+function describe$1({ done, total, percent }) {
     if (percent === null)
         return "no items to count";
     return `${String(percent)}% (${String(done)} of ${String(total)} ${total === 1 ? "item" : "items"} done)`;
@@ -42617,6 +42682,10 @@ const MAX_ALIAS_COUNT = 100;
 const FIELD_HINTS = {
     done: "only manual items have it",
     tests: "only junit items have it",
+    file: "only metric items have it",
+    field: "only metric items have it",
+    min: "only metric items have it",
+    max: "only metric items have it",
 };
 function parseCatalog(text) {
     const lines = new LineCounter();
@@ -42634,7 +42703,7 @@ function parseCatalog(text) {
             errors: doc.errors.map((error) => ({
                 ...at(error.pos[0]),
                 field: "",
-                message: `invalid YAML: ${firstLine(error.message)}`,
+                message: `invalid YAML: ${firstLine$1(error.message)}`,
             })),
         };
     }
@@ -42683,7 +42752,8 @@ function describeIssue(issue, data, doc, at) {
         // field at the end of the path; older versions pointed at the item itself.
         const evidencePath = path.at(-1) === "evidence" ? path : [...path, "evidence"];
         const value = valueAt(data, evidencePath);
-        const options = EVIDENCE_TYPES.map((type) => `"${type}"`).join(" or ");
+        const quoted = EVIDENCE_TYPES.map((type) => `"${type}"`);
+        const options = `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1) ?? ""}`;
         return [
             {
                 ...at(nodeOffset(doc, evidencePath)),
@@ -42721,7 +42791,7 @@ function describeIssue(issue, data, doc, at) {
  * duplicates are reported together with every other problem.
  */
 function duplicateIds(data, doc, at) {
-    if (!isRecord(data) || !Array.isArray(data.areas))
+    if (!isRecord$1(data) || !Array.isArray(data.areas))
         return [];
     const errors = [];
     const areaIds = new Map();
@@ -42741,13 +42811,13 @@ function duplicateIds(data, doc, at) {
         });
     };
     data.areas.forEach((area, a) => {
-        if (!isRecord(area))
+        if (!isRecord$1(area))
             return;
         check(areaIds, area.id, ["areas", a, "id"], "area");
         if (!Array.isArray(area.items))
             return;
         area.items.forEach((item, i) => {
-            if (isRecord(item))
+            if (isRecord$1(item))
                 check(itemIds, item.id, ["areas", a, "items", i, "id"], "item");
         });
     });
@@ -42774,14 +42844,14 @@ function keyOffset(doc, path, key) {
     return pair && hasRange(pair.key) ? pair.key.range[0] : undefined;
 }
 function hasRange(node) {
-    return isRecord(node) && Array.isArray(node.range) && typeof node.range[0] === "number";
+    return isRecord$1(node) && Array.isArray(node.range) && typeof node.range[0] === "number";
 }
 function valueAt(data, path) {
     let current = data;
     for (const key of path) {
         if (Array.isArray(current) && typeof key === "number")
             current = current[key];
-        else if (isRecord(current) && typeof key === "string")
+        else if (isRecord$1(current) && typeof key === "string")
             current = current[key];
         else
             return undefined;
@@ -42797,7 +42867,7 @@ function fieldName(path) {
 function typeName(expected) {
     const names = {
         string: "text",
-        number: "a whole number",
+        number: "a number",
         int: "a whole number",
         boolean: "true or false",
         array: "a list",
@@ -42816,14 +42886,111 @@ function describeValue(value) {
         return "empty";
     return "a mapping";
 }
-function firstLine(message) {
+function firstLine$1(message) {
     return message.split("\n", 1)[0] ?? message;
 }
-function isRecord(value) {
+function isRecord$1(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function sortByPosition(errors) {
     return errors.toSorted((a, b) => a.line - b.line || a.column - b.column);
+}
+
+/**
+ * Reads one number from a parsed JSON file and compares it with a target.
+ * Pure functions: main.ts reads and parses the files, so the rules can be
+ * tested without any.
+ *
+ * The field is a list of keys joined by dots ("total.lines.pct"). Only keys
+ * that the file itself holds are followed, never inherited ones: "constructor"
+ * or "__proto__" in a field cannot reach anything that is not in the JSON.
+ */
+function readMetric(data, field) {
+    const keys = field.split(".");
+    let current = data;
+    for (const [index, key] of keys.entries()) {
+        const where = index === 0 ? "the top level" : keys.slice(0, index).join(".");
+        if (Array.isArray(current)) {
+            if (!/^(?:0|[1-9][0-9]*)$/.test(key)) {
+                return {
+                    ok: false,
+                    problem: `${where} is a list, so "${key}" must be a position (0, 1, …)`,
+                };
+            }
+            const position = Number(key);
+            if (position >= current.length) {
+                return {
+                    ok: false,
+                    problem: `${where} has ${String(current.length)} entries, so there is no position ${key}`,
+                };
+            }
+            current = current[position];
+        }
+        else if (isRecord(current)) {
+            if (!Object.hasOwn(current, key))
+                return { ok: false, problem: `no "${key}" in ${where}` };
+            current = current[key];
+        }
+        else {
+            return { ok: false, problem: `${where} is ${describe(current)}, so it has no "${key}"` };
+        }
+    }
+    if (typeof current !== "number" || !Number.isFinite(current)) {
+        return { ok: false, problem: `${field} is ${describe(current)}, not a number` };
+    }
+    return { ok: true, value: current };
+}
+/** Both ends are included: with min 80, exactly 80 meets the target. */
+function meetsTarget(value, { min, max }) {
+    return (min === undefined || value >= min) && (max === undefined || value <= max);
+}
+/** "≥ 80", "≤ 200" or "from 0.8 to 1". */
+function targetWords({ min, max }) {
+    if (min !== undefined && max !== undefined) {
+        return `from ${formatNumber(min)} to ${formatNumber(max)}`;
+    }
+    if (min !== undefined)
+        return `≥ ${formatNumber(min)}`;
+    if (max !== undefined)
+        return `≤ ${formatNumber(max)}`;
+    return "";
+}
+/** Why a value misses its target, such as "79.5 is below the minimum of 80". */
+function missWords(value, { min, max }) {
+    if (min !== undefined && value < min) {
+        return `${formatNumber(value, min)} is below the minimum of ${formatNumber(min)}`;
+    }
+    if (max !== undefined && value > max) {
+        return `${formatNumber(value, max)} is above the maximum of ${formatNumber(max)}`;
+    }
+    return "";
+}
+/**
+ * A number for people: at most six significant digits, so 0.8333333333 reads
+ * 0.833333. When rounding would make it look equal to the bound it is
+ * compared with (79.9999999 next to 80), it is shown in full instead.
+ */
+function formatNumber(value, bound) {
+    const short = String(Number(value.toPrecision(6)));
+    if (bound !== undefined && value !== bound && short === String(bound))
+        return String(value);
+    return short;
+}
+function describe(value) {
+    if (value === null)
+        return "null";
+    if (Array.isArray(value))
+        return "a list";
+    if (typeof value === "string")
+        return "text";
+    if (typeof value === "boolean")
+        return String(value);
+    if (typeof value === "number")
+        return String(value);
+    return "a mapping";
+}
+function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -42863,7 +43030,7 @@ function mergeTests(cases) {
     }
     return [...tests.values()];
 }
-function evaluate(catalog, cases) {
+function evaluate(catalog, cases, metrics = new Map()) {
     const tests = mergeTests(cases);
     const ids = new Set(catalog.areas.flatMap((area) => area.items.map((item) => item.id)));
     const tagged = new Map();
@@ -42877,7 +43044,7 @@ function evaluate(catalog, cases) {
     for (const test of tests)
         append(byName, test.name, test);
     const areas = catalog.areas.map((area) => {
-        const items = area.items.map((item) => judge(item, tagged, byName));
+        const items = area.items.map((item) => judge(item, tagged, byName, metrics));
         return {
             id: area.id,
             title: area.title,
@@ -42893,7 +43060,7 @@ function evaluate(catalog, cases) {
         tests,
     };
 }
-function judge(item, tagged, byName) {
+function judge(item, tagged, byName, metrics) {
     const result = {
         id: item.id,
         title: item.title,
@@ -42904,6 +43071,24 @@ function judge(item, tagged, byName) {
     };
     if (item.evidence === "manual") {
         result.status = item.done ? "done" : "not-done";
+    }
+    else if (item.evidence === "metric") {
+        const { file, field, min, max } = item;
+        const metric = { file, field, min, max };
+        // main.ts reads the file of every item that counts; a dropped item's file
+        // is not read, and its status becomes "dropped" below anyway.
+        const read = metrics.has(file)
+            ? readMetric(metrics.get(file), field)
+            : { ok: false, problem: `${file} was not read` };
+        if (read.ok) {
+            metric.value = read.value;
+            result.status = meetsTarget(read.value, { min, max }) ? "done" : "missed-target";
+        }
+        else {
+            metric.problem = read.problem;
+            result.status = "no-value";
+        }
+        result.metric = metric;
     }
     else {
         const linked = new Set(tagged.get(item.id));
@@ -44973,6 +45158,8 @@ const STATUS_LABELS = {
     skipped: "Skipped",
     "no-tests": "No tests",
     "not-done": "Not done",
+    "missed-target": "Target missed",
+    "no-value": "No value",
     dropped: "Dropped",
 };
 /** A short name for each test result. */
@@ -44992,6 +45179,8 @@ function mapGroup(status) {
         case "skipped":
         case "no-tests":
         case "not-done":
+        case "missed-target":
+        case "no-value":
             return "pending";
     }
 }
@@ -45014,6 +45203,12 @@ function why(item) {
             return `no test is tagged @${item.id}`;
         case "not-done":
             return "marked as not done";
+        case "missed-target":
+            return item.metric?.value === undefined ? "" : missWords(item.metric.value, item.metric);
+        case "no-value":
+            return item.metric === undefined
+                ? ""
+                : `no number in ${item.metric.file}: ${item.metric.problem ?? "unknown reason"}`;
         case "done":
         case "dropped":
             return "";
@@ -45742,7 +45937,7 @@ function renderReport(catalog, result, options) {
         ...result.areas.map((area) => areaSection(area, options)),
         orphansSection(result),
         "</main>",
-        `<footer>Made with <a href="${HOME$1}">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass.</footer>`,
+        `<footer>Made with <a href="${HOME$1}">roadmap-badges</a>. An item counts as done only when all its tests are in the reports and pass, or when its number meets the target.</footer>`,
         "</body>",
         "</html>",
         "",
@@ -45783,7 +45978,7 @@ function areaSection(area, options) {
             ? '<p class="empty">This area has no items yet.</p>'
             : [
                 '<div class="scroll"><table class="items">',
-                '<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Tests</th></tr></thead>',
+                '<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>',
                 `<tbody>\n${rows.join("\n")}\n</tbody>`,
                 "</table></div>",
             ].join("\n"),
@@ -45792,9 +45987,13 @@ function areaSection(area, options) {
 }
 function itemRow(item, options) {
     const group = mapGroup(item.status);
-    // Only what the tests column does not already say: why it was dropped, or
-    // that it is marked as not done by hand.
-    const reason = item.status === "dropped" ? (item.dropped ?? "") : item.status === "not-done" ? why(item) : "";
+    // Only what the evidence column does not already say: why it was dropped,
+    // that it is marked as not done by hand, or why there is no number.
+    const reason = item.status === "dropped"
+        ? (item.dropped ?? "")
+        : item.status === "not-done" || item.status === "no-value"
+            ? why(item)
+            : "";
     return (`<tr id="item-${item.id}">` +
         `<td><code>${item.id}</code><span class="title">${h$1(item.title)}</span></td>` +
         `<td><span class="pill ${group}">${STATUS_LABELS[item.status]}</span>` +
@@ -45815,6 +46014,8 @@ function testsCell(item, options) {
     if (item.evidence === "manual") {
         return '<span class="none">Decided by hand in the catalog.</span>';
     }
+    if (item.metric !== undefined)
+        return metricCell(item.metric, item.status);
     const failing = item.tests.filter((test) => test.status === "failed" || test.status === "error");
     const others = item.tests.filter((test) => test.status === "passed" || test.status === "skipped");
     const shown = [
@@ -45834,6 +46035,23 @@ function testsCell(item, options) {
     return ((shown.length > 0 ? list(shown) : "") +
         `<details><summary>${what}: ${parts.filter((part) => part !== "").join(", ")}</summary>` +
         `${list(rest)}</details>`);
+}
+/**
+ * The number, its target and where it comes from. The file is not linked: it
+ * is usually written by the build (a coverage summary), so it is not in the
+ * repository at the run's commit and a link would lead nowhere.
+ */
+function metricCell(metric, status) {
+    const value = metric.value !== undefined
+        ? `<strong>${escapeXml(formatNumber(metric.value, metric.min ?? metric.max))}</strong>`
+        : status === "dropped"
+            ? "not read"
+            : "no number";
+    return ('<ul class="tests">' +
+        `<li><span class="test label">Value</span> <span class="name">${value} ` +
+        `<span class="note">· target ${escapeXml(targetWords(metric))}</span></span></li>` +
+        `<li><span class="test label">From</span> <span class="file">${h$1(metric.file, 200)} → ${h$1(metric.field, 200)}</span></li>` +
+        "</ul>");
 }
 function list(lines) {
     return `<ul class="tests">${lines.join("")}</ul>`;
@@ -45915,6 +46133,7 @@ thead th{font-size:13px;color:var(--muted);font-weight:600;border-bottom-width:2
 .pill.failed,.test.failed,.test.error{color:var(--failed);background:var(--failed-bg)}
 .pill.pending,.pill.dropped,.test.skipped,.test.missing{color:var(--pending);background:var(--pending-bg)}
 .pill.dropped{text-decoration:line-through}
+.test.label{color:var(--fg);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .tests,.orphans{margin:0;padding:0;list-style:none}
 .tests li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:baseline;margin:0 0 6px;overflow-wrap:anywhere}
 .tests .name,.tests .file,.tests .note{grid-column:2}
@@ -46304,6 +46523,9 @@ async function run(runner) {
         const reports = await readReports(runner, patterns);
         if (reports === undefined)
             return;
+        const metrics = await readMetrics(runner, catalog);
+        if (metrics === undefined)
+            return;
         // Read before anything is written: a history that cannot be read fails the
         // step here, and the file is never overwritten.
         const historyPath = runner.getInput("history").trim();
@@ -46313,7 +46535,7 @@ async function run(runner) {
             if (history === undefined)
                 return;
         }
-        const result = evaluate(catalog, reports.cases);
+        const result = evaluate(catalog, reports.cases, metrics);
         for (const { tag, tests } of result.orphans) {
             const message = orphanMessage(tag, tests);
             if (strict)
@@ -46321,9 +46543,18 @@ async function run(runner) {
             else
                 runner.warning(message);
         }
+        // A field with no number is often a typo in the field, so it is worth a
+        // warning; the item still counts as not done.
+        for (const item of result.areas.flatMap((area) => area.items)) {
+            if (item.status === "no-value")
+                runner.warning(`roadmap-badges: ${item.id}: ${why(item)}.`);
+        }
         if (patterns.length > 0) {
             runner.info(`roadmap-badges: read ${plural(result.tests.length, "test")} from ` +
                 `${plural(reports.files, "report")}.`);
+        }
+        if (metrics.size > 0) {
+            runner.info(`roadmap-badges: read ${plural(metrics.size, "metric file")}.`);
         }
         runner.info(`roadmap-badges: ${progressWords(result)}.`);
         runner.setOutput("done", String(result.done));
@@ -46346,7 +46577,7 @@ async function run(runner) {
         if (history !== undefined) {
             historyNote = writeHistory(runner, { catalog, result, history, output, folder });
         }
-        await runner.addSummary(summary(path, catalog, result, reports.files) +
+        await runner.addSummary(summary(path, catalog, result, reports.files, metrics.size) +
             `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
             `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n` +
             historyNote);
@@ -46446,6 +46677,49 @@ async function readReports(runner, patterns) {
         problems.map((problem) => `- ${codeSpan(problem)}`).join("\n") +
         "\n");
     return undefined;
+}
+/**
+ * Reads and parses the JSON file of every metric item that counts, once per
+ * file. A file that is missing or is not valid JSON fails the step, like a
+ * reports pattern that matches nothing: the build that should write it did
+ * not, or the path is wrong, and a quiet "not done" would hide that. On a
+ * problem it fails the step and returns undefined.
+ */
+async function readMetrics(runner, catalog) {
+    const files = new Map();
+    const problems = [];
+    const tried = new Set();
+    for (const item of catalog.areas.flatMap((area) => area.items)) {
+        if (item.evidence !== "metric" || item.dropped !== undefined || tried.has(item.file))
+            continue;
+        tried.add(item.file);
+        const text = runner.readFile(item.file);
+        if (text === undefined) {
+            problems.push(`no metric file at ${item.file}, which ${item.id} reads`);
+            continue;
+        }
+        try {
+            // A byte order mark is not JSON, but some tools on Windows write one.
+            files.set(item.file, JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text));
+        }
+        catch (error) {
+            const reason = error instanceof Error ? firstLine(error.message) : String(error);
+            problems.push(`${item.file} is not valid JSON: ${reason}`);
+        }
+    }
+    if (problems.length === 0)
+        return files;
+    for (const problem of problems)
+        runner.error(`roadmap-badges: ${problem}`);
+    const count = plural(problems.length, "problem");
+    runner.setFailed(`roadmap-badges: ${count} with the metric files.`);
+    await runner.addSummary(`${HEADING}${count} with the metric files:\n\n` +
+        problems.map((problem) => `- ${codeSpan(problem)}`).join("\n") +
+        "\n");
+    return undefined;
+}
+function firstLine(message) {
+    return message.split("\n", 1)[0] ?? message;
 }
 /**
  * Reads the history that an earlier run wrote. No file means the first run, so
@@ -46567,12 +46841,13 @@ function orphanMessage(tag, tests) {
     const more = tests.length > 1 ? ` and ${plural(tests.length - 1, "more test")}` : "";
     return `roadmap-badges: the tag @${tag}${where}${more} matches no item in the catalog. Is the id misspelt?`;
 }
-function summary(path, catalog, result, reports) {
+function summary(path, catalog, result, reports, metricFiles) {
     const rows = result.areas.map((area) => `| ${tableCell(area.title)} | ${String(area.done)} | ${String(area.total)} | ` +
         `${area.percent === null ? "no items" : `${String(area.percent)}%`} | ${String(area.dropped)} |`);
+    const metrics = metricFiles === 0 ? "" : `, ${plural(metricFiles, "metric file")}`;
     const source = reports === 0
-        ? `Catalog ${codeSpan(path)}, no test reports.`
-        : `Catalog ${codeSpan(path)}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
+        ? `Catalog ${codeSpan(path)}${metrics}, no test reports.`
+        : `Catalog ${codeSpan(path)}${metrics}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
     let text = `${HEADING}**${tableCell(catalog.project)}**: ${progressWords(result)}. ${source}\n\n` +
         "| Area | Done | Items | Progress | Dropped |\n| --- | ---: | ---: | ---: | ---: |\n" +
         rows.join("\n") +
