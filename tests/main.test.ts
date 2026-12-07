@@ -590,14 +590,14 @@ areas:
   });
 
   it("lists a metric file it cannot read, such as a folder, instead of crashing", async () => {
-    const { runner, done } = fakeRunner(
-      {},
-      { "progress.yml": METRICS, "coverage/coverage-summary.json": COVERAGE },
-    );
-    const readFile = runner.readFile;
+    const files: Record<string, string> = {
+      "progress.yml": METRICS,
+      "coverage/coverage-summary.json": COVERAGE,
+    };
+    const { runner, done } = fakeRunner({}, files);
     runner.readFile = (path) => {
       if (path === "bench/results.json") throw new Error("EISDIR: illegal operation on a directory");
-      return readFile(path);
+      return files[path];
     };
     await run(runner);
 
