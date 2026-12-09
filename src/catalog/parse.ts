@@ -6,8 +6,9 @@
  * each node in the file: zod says which field is wrong (a path such as
  * areas.0.items.1.title), and the YAML document says where that field is.
  */
-import { isMap, isScalar, LineCounter, parseDocument, type Document } from "yaml";
+import { LineCounter, parseDocument, type Document } from "yaml";
 import type { z } from "zod";
+import { firstLine, isRecord, keyOffset, nodeOffset, type Path } from "./positions.js";
 import { catalogSchema, EVIDENCE_TYPES, type Catalog } from "./schema.js";
 
 /** One problem in the catalog. Line and column start at 1. */
@@ -20,8 +21,6 @@ export interface CatalogError {
 }
 
 export type ParseResult = { ok: true; catalog: Catalog } | { ok: false; errors: CatalogError[] };
-
-type Path = readonly (string | number)[];
 
 /**
  * YAML aliases can repeat a node many times ("billion laughs"). The library
@@ -190,30 +189,6 @@ function duplicateIds(data: unknown, doc: Document, at: At): CatalogError[] {
   return errors;
 }
 
-/**
- * Offset of the node at the path. When the path does not exist (a missing
- * field), it is the offset of the closest parent that does.
- */
-function nodeOffset(doc: Document, path: Path): number {
-  for (let length = path.length; length >= 0; length--) {
-    const node: unknown = doc.getIn(path.slice(0, length), true);
-    if (hasRange(node)) return node.range[0];
-  }
-  return 0;
-}
-
-/** Offset of a key inside the mapping at the path. */
-function keyOffset(doc: Document, path: Path, key: string): number | undefined {
-  const map: unknown = doc.getIn(path, true);
-  if (!isMap(map)) return undefined;
-  const pair = map.items.find((p) => isScalar(p.key) && p.key.value === key);
-  return pair && hasRange(pair.key) ? pair.key.range[0] : undefined;
-}
-
-function hasRange(node: unknown): node is { range: [number, number, number] } {
-  return isRecord(node) && Array.isArray(node.range) && typeof node.range[0] === "number";
-}
-
 function valueAt(data: unknown, path: Path): unknown {
   let current = data;
   for (const key of path) {
@@ -251,14 +226,6 @@ function describeValue(value: unknown): string {
   if (Array.isArray(value)) return "a list";
   if (value === null || value === undefined) return "empty";
   return "a mapping";
-}
-
-function firstLine(message: string): string {
-  return message.split("\n", 1)[0] ?? message;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function sortByPosition(errors: CatalogError[]): CatalogError[] {
