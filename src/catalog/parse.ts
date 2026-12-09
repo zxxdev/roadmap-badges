@@ -80,7 +80,10 @@ export function parseCatalog(text: string): ParseResult {
   if (errors.length > 0 || !checked.success) {
     return { ok: false, errors: sortByPosition(errors) };
   }
-  return { ok: true, catalog: checked.data };
+  // An area that takes its items from OpenAPI may leave out its own; the items
+  // made from the specification are added later, once main.ts has read it.
+  const areas = checked.data.areas.map((area) => ({ ...area, items: area.items ?? [] }));
+  return { ok: true, catalog: { ...checked.data, areas } };
 }
 
 /** "progress.yml:7:9 areas[0].items[1].title: must not be empty" */
@@ -178,6 +181,8 @@ function duplicateIds(data: unknown, doc: Document, at: At): CatalogError[] {
     });
   };
 
+  // Ids made from an OpenAPI specification are checked once it is read
+  // (src/catalog/openapi.ts).
   data.areas.forEach((area: unknown, a) => {
     if (!isRecord(area)) return;
     check(areaIds, area.id, ["areas", a, "id"], "area");

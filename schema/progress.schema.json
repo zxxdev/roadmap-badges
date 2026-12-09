@@ -59,7 +59,14 @@
             "minLength": 1,
             "description": "The area's name, shown on its badge and in the report."
           },
+          "openapi": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?![\\s\\S]*\\p{Cc})(?![A-Za-z]:)(?!\\.\\.?(?:\\/|$))(?!.*\\/\\.\\.?(?:\\/|$))(?!.*\\/\\/)(?!.*\\/$)[^/\\\\\\s][^\\\\]*$",
+            "description": "An OpenAPI specification, in YAML or JSON, relative to the repository root, such as \"openapi.yaml\". Each operation becomes an item with the id <area id>.<operation>, proved by the tests tagged with it."
+          },
           "items": {
+            "description": "What the area sets out to do. With openapi, an item with the id of an operation takes its place.",
             "type": "array",
             "items": {
               "oneOf": [
@@ -215,14 +222,12 @@
                   "title": "Item decided by hand"
                 }
               ]
-            },
-            "description": "What the area sets out to do."
+            }
           }
         },
         "required": [
           "id",
-          "title",
-          "items"
+          "title"
         ],
         "additionalProperties": false,
         "description": "A group of items with its own badge."

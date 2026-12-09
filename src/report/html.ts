@@ -152,6 +152,9 @@ function areaSection(area: AreaResult, options: ReportOptions): string {
   return [
     `<section id="area-${area.id}" aria-labelledby="title-${area.id}">`,
     `<h2 id="title-${area.id}">${h(area.title, 100)} <span class="count">${count}</span></h2>`,
+    ...(area.openapi === undefined
+      ? []
+      : [`<p class="note">One item per operation in ${specLink(area.openapi, options)}.</p>`]),
     rows.length === 0
       ? '<p class="empty">This area has no items yet.</p>'
       : [
@@ -162,6 +165,14 @@ function areaSection(area: AreaResult, options: ReportOptions): string {
         ].join("\n"),
     "</section>",
   ].join("\n");
+}
+
+/** The specification's path, linked to the file at the run's commit when it is one. */
+function specLink(path: string, { source, isFile }: ReportOptions): string {
+  const name = `<code>${h(path, 200)}</code>`;
+  return source !== undefined && isFile(path)
+    ? `<a href="${escapeXml(fileUrl(source, path))}">${name}</a>`
+    : name;
 }
 
 function itemRow(item: ItemResult, options: ReportOptions): string {

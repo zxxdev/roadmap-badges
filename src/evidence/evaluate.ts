@@ -97,6 +97,8 @@ export interface Progress {
 export interface AreaResult extends Progress {
   id: string;
   title: string;
+  /** The OpenAPI specification that the area's operations come from, if any. */
+  openapi?: string;
   dropped: number;
   items: ItemResult[];
 }
@@ -177,6 +179,7 @@ export function evaluate(
     return {
       id: area.id,
       title: area.title,
+      ...(area.openapi === undefined ? {} : { openapi: area.openapi }),
       ...progress(items),
       dropped: items.filter((item) => item.status === "dropped").length,
       items,

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schema/progress.schema.json
+#
+# Example OpenAPI areas for the "Run the action" job in CI and for
+# tests/openapi.test.ts. petstore.yaml (OpenAPI 3.1) has four operations and
+# store.json (Swagger 2.0) two. junit.xml is written by hand.
+#
+# Worked out by hand:
+#   pets.list-pets          done     its test passes
+#   pets.create-pet         failed   its test fails
+#   pets.get-pets-pet-id    done     no operationId, so the id comes from GET /pets/{petId}
+#   pets.delete-pet         dropped  written below by hand, in place of the operation
+#   store.place-order       done     its test passes
+#   store.get-order-by-id   skipped  its test is skipped
+# 3 of 5 items done (60%), 1 dropped.
+project: openapi-examples
+areas:
+  - id: pets
+    title: Pets
+    openapi: tests/fixtures/openapi/petstore.yaml
+    items:
+      - id: pets.delete-pet
+        title: Delete a pet
+        evidence: junit
+        dropped: Not offered in the first version
+  - id: store
+    title: Store
+    openapi: tests/fixtures/openapi/store.json

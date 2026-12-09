@@ -1,0 +1,6 @@
+# An OpenAPI area whose specification does not exist: the step must fail.
+project: openapi-examples
+areas:
+  - id: api
+    title: API
+    openapi: tests/fixtures/openapi/no-such-file.yaml
