@@ -209,11 +209,33 @@ jobs:
           catalog: tests/fixtures/metrics/missing-file.yml
           output: missing-metric
 
+      # Areas whose items come from the operations of an OpenAPI specification
+      # (YAML and JSON). tests/fixtures/openapi/catalog.yml works out the result
+      # by hand: 3 of 5 items done, 1 dropped.
+      - name: Run on the example OpenAPI specifications
+        id: openapi
+        uses: ./
+        with:
+          catalog: tests/fixtures/openapi/catalog.yml
+          reports: tests/fixtures/openapi/junit.xml
+          strict: true
+          output: openapi-example
+
+      - name: Run with an OpenAPI specification that does not exist (expected to fail)
+        id: missing-spec
+        continue-on-error: true
+        uses: ./
+        with:
+          catalog: tests/fixtures/openapi/missing-spec.yml
+          output: missing-spec
+
       - name: Check the results
         env:
           COUNTS: ${{ steps.examples.outputs.areas }}/${{ steps.examples.outputs.items }}/${{ steps.examples.outputs.dropped }}/${{ steps.examples.outputs.done }}/${{ steps.examples.outputs.percent }}
           METRIC_COUNTS: ${{ steps.metrics.outputs.areas }}/${{ steps.metrics.outputs.items }}/${{ steps.metrics.outputs.done }}/${{ steps.metrics.outputs.percent }}
           MISSING_METRIC: ${{ steps.missing-metric.outcome }}
+          OPENAPI_COUNTS: ${{ steps.openapi.outputs.areas }}/${{ steps.openapi.outputs.items }}/${{ steps.openapi.outputs.dropped }}/${{ steps.openapi.outputs.done }}/${{ steps.openapi.outputs.percent }}
+          MISSING_SPEC: ${{ steps.missing-spec.outcome }}
           HISTORY: ${{ steps.examples.outputs.history-points }}/${{ steps.examples.outputs.history-recorded }}
           INVALID: ${{ steps.invalid.outcome }}
           MISSING: ${{ steps.missing.outcome }}
@@ -226,6 +248,11 @@ jobs:
           grep -q '<strong class="value">312</strong> <span class="note">· target ≤ 250</span>' metrics-example/progress.html || { echo "::error::the metric report does not show the missed latency and its target"; exit 1; }
           test "$MISSING_METRIC" = "failure" || { echo "::error::a missing metric file should fail, got '$MISSING_METRIC'"; exit 1; }
           test ! -e missing-metric || { echo "::error::the run with a missing metric file wrote files"; exit 1; }
+          test "$OPENAPI_COUNTS" = "2/5/1/3/60" || { echo "::error::expected OpenAPI areas/items/dropped/done/percent 2/5/1/3/60, got '$OPENAPI_COUNTS'"; exit 1; }
+          grep -q '<p class="note">One item per operation in <a href="[^"]*/tests/fixtures/openapi/petstore.yaml"><code>tests/fixtures/openapi/petstore.yaml</code></a>.</p>' openapi-example/progress.html || { echo "::error::the OpenAPI report does not link the specification"; exit 1; }
+          grep -q '<tr id="item-pets.get-pets-pet-id">' openapi-example/progress.html || { echo "::error::the OpenAPI report has no item for GET /pets/{petId}"; exit 1; }
+          test "$MISSING_SPEC" = "failure" || { echo "::error::a missing OpenAPI specification should fail, got '$MISSING_SPEC'"; exit 1; }
+          test ! -e missing-spec || { echo "::error::the run with a missing OpenAPI specification wrote files"; exit 1; }
           test "$INVALID" = "failure" || { echo "::error::the invalid catalog should fail, got '$INVALID'"; exit 1; }
           test "$MISSING" = "failure" || { echo "::error::a missing catalog should fail, got '$MISSING'"; exit 1; }
           test "$NO_REPORTS" = "failure" || { echo "::error::a pattern with no reports should fail, got '$NO_REPORTS'"; exit 1; }
