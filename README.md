@@ -9,8 +9,8 @@ history.
 [![Items done in the 7 days up to the last push](https://zxxdev.github.io/roadmap-badges/history-badge.svg)](https://zxxdev.github.io/roadmap-badges/history.html)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: early development.** Today the action reads the catalog and the JUnit test reports,
-> decides which items are done, reports the progress of each area in the job summary, draws an
+> **Status: early development.** Today the action reads the catalog, written by hand or made from
+> an OpenAPI specification, the JUnit test reports and metric files, decides which items are done, reports the progress of each area in the job summary, draws an
 > SVG badge for each area, a progress map and an HTML report, and keeps a history with a chart
 > and a 7-day badge. Version 1.0 comes next (see [Roadmap](#limitations-and-roadmap)).
 
@@ -45,6 +45,7 @@ test keeps these files in step with the code). They are not this repository's pr
 - [The catalog: progress.yml](#the-catalog-progressyml)
 - [Linking tests to items](#linking-tests-to-items)
 - [Metrics from JSON files](#metrics-from-json-files)
+- [Areas from an OpenAPI specification](#areas-from-an-openapi-specification)
 - [How it works](#how-it-works)
 - [Decisions](#decisions)
 - [Quality](#quality)
@@ -63,7 +64,9 @@ the list grew.
 
 ## What it does
 
-- Reads `progress.yml`: the items a project sets out to do, grouped in areas.
+- Reads `progress.yml`: the items a project sets out to do, grouped in areas. An area can take
+  its items from an **OpenAPI specification**, one per operation, so an API's catalog grows with
+  the API.
 - Decides each item from evidence: **JUnit XML** test reports (written by Vitest, Pester, pytest,
   Playwright, Maven and most other tools), a **number in a JSON file** with a target (coverage, a
   score, an accuracy), or a **manual** `done` flag, used as little as possible. An item proved by
@@ -359,6 +362,8 @@ areas:
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `project`                  | The project's name. Required.                                                                                                                           |
 | `areas[].id`, `items[].id` | Lowercase letters and digits joined by `.` or `-`. Area ids are unique; item ids are unique across the whole file.                                      |
+| `areas[].items`            | The area's items. An area needs `items`, `openapi` or both.                                                                                             |
+| `areas[].openapi`          | Optional: an OpenAPI specification inside the repository; each operation becomes an item ([OpenAPI](#areas-from-an-openapi-specification)).             |
 | `title`                    | Required, not empty.                                                                                                                                    |
 | `evidence`                 | `junit` (proved by tests), `metric` (a number and its target) or `manual` (decided by `done`). Required: there is no default.                           |
 | `tests`                    | Optional, `junit` items only: tests chosen by `name` and, if needed, `classname`.                                                                       |
@@ -465,11 +470,58 @@ The report shows each metric's value, its target and where it was read from. Thi
 uses one to check its own line coverage, and CI runs the action on
 [example metric files](tests/fixtures/metrics) with the result worked out by hand.
 
+## Areas from an OpenAPI specification
+
+An API's specification already lists what it sets out to do. An area with `openapi` takes **one
+item per operation** from it, so an operation added to the specification shows up as an item that
+is not done until a test proves it
+([ADR 0009](docs/adr/0009-make-items-from-the-operations-of-an-openapi-specification.md)):
+
+```yaml
+areas:
+  - id: pets
+    title: Pets API
+    openapi: openapi.yaml # YAML or JSON: OpenAPI 3.0, 3.1, 3.2 or Swagger 2.0
+    items: # optional
+      - id: pets.delete-pet # the id of an operation: this item takes its place
+        title: Delete a pet
+        evidence: junit
+        dropped: Not offered in the first version
+```
+
+Each operation's item is proved by tests, linked by tag like any other item:
+
+| Operation in the specification             | Item id                | Title                                       |
+| ------------------------------------------ | ---------------------- | ------------------------------------------- |
+| `GET /pets`, `operationId: listPets`       | `pets.list-pets`       | `GET /pets: List all pets` (with a summary) |
+| `POST /pets`, `operationId: createPet`     | `pets.create-pet`      | `POST /pets`                                |
+| `GET /pets/{petId}`, without `operationId` | `pets.get-pets-pet-id` | `GET /pets/{petId}`                         |
+
+So a test named `lists pets @pets.list-pets` proves the first one. The id is the area's id, a dot
+and the `operationId` in lowercase words; without an `operationId`, the method and the path. An
+item written by hand in the same area with the id of an operation takes its place, in the same
+position: that is how an operation is dropped, decided by hand, or linked to tests by name. The
+area's other items follow the operations.
+
+The step fails before writing anything, with the file, line and column, when the count could
+otherwise be wrong without anyone noticing: the specification is missing, does not parse or is
+not OpenAPI; two operations would get the same id (give one an `operationId`); an id would be
+longer than 64 characters or is used by another area; a method is written in uppercase, which
+OpenAPI does not read as a method; or a path item has a `$ref` to another file. A `$ref` to a
+path item in the same file, such as `#/components/pathItems/pet`, is followed. A specification
+with no operations is a warning.
+
+Renaming an `operationId` renames its item: the tests' tags must change too, and the old tag
+shows as one that matches no item. The report says which specification each area comes from and
+links to it. CI runs the action on [two example specifications](tests/fixtures/openapi), one in
+YAML and one in JSON, with the result worked out by hand.
+
 ## How it works
 
 ```mermaid
 flowchart LR
   A[progress.yml] --> R[roadmap-badges]
+  O[OpenAPI specification] --> R
   B[JUnit XML reports] --> R
   C[metric JSON files] --> R
   R --> S[job summary]
@@ -487,7 +539,8 @@ The dotted loop is the workflow, not the action. The code is in these parts:
 - `src/catalog/`: the catalog's rules, written once with [zod](https://zod.dev/)
   (`schema.ts`), and the reader (`parse.ts`), which parses the YAML with
   [`yaml`](https://eemeli.org/yaml/). zod says which field is wrong; the YAML document, which
-  keeps each node's position, says on which line and column.
+  keeps each node's position, says on which line and column. `openapi.ts` reads the operations of
+  an OpenAPI specification with the same parser and adds an item for each one to its area.
 - `src/evidence/junit.ts`: turns any tool's JUnit XML into a flat list of test cases. It walks
   the whole tree (suites can be nested), counts the `<testcase>` elements instead of trusting the
   totals some tools write, and parses with [sax](https://github.com/isaacs/sax-js) in strict
@@ -540,6 +593,10 @@ Rollup bundles them, with their dependencies, into `dist/index.js`, which is wha
 - [0008](docs/adr/0008-judge-metric-items-by-a-number-and-a-target.md): metric items read one
   number by dotted keys, with an inclusive target; no number means not done, and a missing or
   broken file fails the step.
+- [0009](docs/adr/0009-make-items-from-the-operations-of-an-openapi-specification.md): an area can
+  take one item per operation of an OpenAPI specification, read with the same YAML parser; a
+  hand-written item with the same id takes its place, and anything that could change the count
+  silently, such as a clash of ids or a `$ref` to another file, fails the step.
 
 ## Quality
 
@@ -554,9 +611,10 @@ On every pull request and push to `main`, CI:
   ones;
 - runs the action itself from the checkout: on this repository's catalog with the report of its
   own tests and its coverage summary, in strict mode; on the example reports from Vitest, Pester
-  and pytest and on the example metric files, checking the results worked out by hand; and on an
-  invalid catalog, a missing one, a pattern with no reports, a missing metric file and a misspelt
-  tag in strict mode, checking that each fails, and that the examples get one
+  and pytest, the example metric files and the example OpenAPI specifications, checking the
+  results worked out by hand; and on an invalid catalog, a missing one, a pattern with no reports,
+  a missing metric file, a missing OpenAPI specification and a misspelt tag in strict mode,
+  checking that each fails, and that the examples get one
   badge per area plus the overall one, the map, the report and the history; on an example
   history, checking that only a push to `main` adds a point; and on a broken history, checking
   that the step fails and writes nothing;
@@ -585,7 +643,7 @@ pnpm all      # format check, lint, type check, tests and bundle
 ```text
 action.yml                    inputs, outputs and the file GitHub runs
 progress.yml                  this repository's own catalog
-src/catalog/                  catalog rules (zod) and reader (yaml)
+src/catalog/                  catalog rules (zod), reader (yaml) and OpenAPI operations
 src/evidence/                 JUnit reader (sax) and the rule that decides what is done
 src/badges/                   SVG badges: text, colours, drawing; font.ts is generated
 src/report/                   progress map, HTML report, links and the words for each result
@@ -596,6 +654,7 @@ tests/                        Vitest tests
 tests/__snapshots__/          expected output of the edge cases and of the example report
 tests/fixtures/junit/         example reports from real tools, their sources and generate.sh
 tests/fixtures/history/       an example history, a broken one and one from a newer version
+tests/fixtures/openapi/       example OpenAPI specifications, their catalog and a JUnit report
 docs/images/                  expected SVG of the README examples (snapshot files)
 schema/progress.schema.json   generated JSON Schema (committed, do not edit)
 dist/index.js                 generated bundle (committed, do not edit)
@@ -639,6 +698,12 @@ in the repository; each part of a path is URL-encoded.
 Metric files are read only at paths the catalog's rules allow: relative, inside the repository,
 without `..`. They are parsed with `JSON.parse`, a file over 50 MB is refused unparsed, and the
 field only follows the file's own keys, never inherited ones such as `constructor`.
+
+OpenAPI specifications are read the same way: only at paths inside the repository, as data, with
+alias expansion capped and a file over 20 MB refused unparsed. The action follows a `$ref` only to
+a path item in the same file, never to another file or a URL, so it reads nothing outside the
+repository and makes no requests. Summaries from the specification are escaped like any other
+title.
 
 The history file is read as data with `JSON.parse` and checked against its schema; a file over 50
 MB is refused unread. The history page and chart are built like the report: every text from the
@@ -685,6 +750,9 @@ limits:
 - A metric's field cannot reach a key that contains a dot, such as the per-file entries of a
   coverage summary; the `total` entry works. The action checks the number against its target,
   not how it was measured: the file and the step that writes it are in the repository to read.
+- An OpenAPI area reads `paths` only: `webhooks`, callbacks and OpenAPI 3.2's
+  `additionalOperations` give no items. A specification split over several files must be bundled
+  into one first. The action does not validate the rest of the specification; a linter does that.
 
 Planned, in order:
 
@@ -695,7 +763,7 @@ Planned, in order:
 4. ~~Progress map and HTML report, published on GitHub Pages with the badges.~~ Done.
 5. ~~History in the Pages branch, with a chart and a 7-day badge.~~ Done.
 6. ~~Metric items: a number from a JSON file and its target.~~ Done.
-7. A catalog area built from an OpenAPI specification.
+7. ~~A catalog area built from an OpenAPI specification.~~ Done.
 8. Version 1.0: more examples (Playwright, pytest, Maven) and the Marketplace listing.
 
 ## License
