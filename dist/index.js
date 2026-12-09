@@ -35414,9 +35414,10 @@ function datetime(params) {
  * an id must be easy to type and must not contain spaces or "@".
  */
 const ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+const ID_MAX_LENGTH = 64;
 const ID_RULE = 'must be lowercase letters and digits, joined by single "." or "-" (for example "api.get-user")';
 const id$1 = (what) => string$1()
-    .max(64, { error: "must be at most 64 characters" })
+    .max(ID_MAX_LENGTH, { error: `must be at most ${String(ID_MAX_LENGTH)} characters` })
     .regex(ID_PATTERN, { error: ID_RULE })
     .meta({ description: `${what} Lowercase letters and digits joined by "." or "-".` });
 const text$2 = (description) => string$1().trim().min(1, { error: "must not be empty" }).meta({ description });
@@ -35467,12 +35468,11 @@ const PATH_RULE = 'must be a path inside the repository with "/" between folders
  */
 const FIELD_PATTERN = /^[^.\s]+(?:\.[^.\s]+)*$/;
 const FIELD_RULE = 'must be keys joined by single dots, without spaces, such as "total.lines.pct"';
-const metricFile = string$1()
+const repositoryFile = (description) => string$1()
     .max(500, { error: "must be at most 500 characters" })
     .regex(RELATIVE_PATH, { error: PATH_RULE })
-    .meta({
-    description: 'The JSON file with the number, relative to the repository root, such as "coverage/coverage-summary.json".',
-});
+    .meta({ description });
+const metricFile = repositoryFile('The JSON file with the number, relative to the repository root, such as "coverage/coverage-summary.json".');
 /** zod 4 refuses Infinity and NaN, which YAML can write as .inf and .nan. */
 const target = (description) => number().optional().meta({ description });
 const metricItem = strictObject({
@@ -35512,10 +35512,27 @@ const metricItem = strictObject({
 /** The kinds of evidence an item can have, in the order the docs list them. */
 const EVIDENCE_TYPES = ["junit", "metric", "manual"];
 const item = discriminatedUnion("evidence", [junitItem, metricItem, manualItem]);
+/**
+ * An area lists its items, takes them from the operations of an OpenAPI
+ * specification (src/catalog/openapi.ts), or both: an item written by hand
+ * with the id of an operation takes that operation's place.
+ */
 const area = strictObject({
     id: id$1("Unique id of the area; it names the area's badge file."),
     title: text$2("The area's name, shown on its badge and in the report."),
-    items: array(item).meta({ description: "What the area sets out to do." }),
+    openapi: repositoryFile('An OpenAPI specification, in YAML or JSON, relative to the repository root, such as "openapi.yaml". Each operation becomes an item with the id <area id>.<operation>, proved by the tests tagged with it.').optional(),
+    items: array(item).optional().meta({
+        description: "What the area sets out to do. With openapi, an item with the id of an operation takes its place.",
+    }),
+})
+    .superRefine((area, ctx) => {
+    if (area.items === undefined && area.openapi === undefined) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["items"],
+            message: "missing required field; an area needs items, openapi or both",
+        });
+    }
 })
     .meta({ description: "A group of items with its own badge." });
 /** "#rgb" or "#rrggbb". Nothing else, because the colour goes into the SVG as it is. */
@@ -42667,6 +42684,350 @@ function parseDocument(source, options = {}) {
 }
 
 /**
+ * Where a value is in a YAML (or JSON) file, for error messages that point at
+ * a line and column. The catalog and the OpenAPI reader both check the plain
+ * data, then ask the parsed document where the faulty part was written.
+ */
+/**
+ * Offset of the node at the path. When the path does not exist (a missing
+ * field), it is the offset of the closest parent that does.
+ */
+function nodeOffset(doc, path) {
+    for (let length = path.length; length >= 0; length--) {
+        const node = doc.getIn(path.slice(0, length), true);
+        if (hasRange(node))
+            return node.range[0];
+    }
+    return 0;
+}
+/** Offset of a key inside the mapping at the path. */
+function keyOffset(doc, path, key) {
+    const map = doc.getIn(path, true);
+    if (!isMap(map))
+        return undefined;
+    const pair = map.items.find((p) => isScalar(p.key) && p.key.value === key);
+    return pair && hasRange(pair.key) ? pair.key.range[0] : undefined;
+}
+function hasRange(node) {
+    return isRecord$1(node) && Array.isArray(node.range) && typeof node.range[0] === "number";
+}
+function isRecord$1(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function firstLine$1(message) {
+    return message.split("\n", 1)[0] ?? message;
+}
+
+/**
+ * Items from the operations of an OpenAPI specification, so the catalog of an
+ * API does not have to repeat what its specification already lists.
+ *
+ * readOperations reads the specification: OpenAPI 3.0, 3.1 or 3.2, or Swagger
+ * 2.0, in YAML or JSON. JSON is also YAML, so one parser reads both and keeps
+ * the line of every operation for error messages. expandCatalog then gives
+ * each operation an item proved by tests, with the id "<area id>.<operation>".
+ *
+ * The rules (docs/adr/0009): one item per operation, in the order of the
+ * specification; an item written by hand with the same id takes its place;
+ * and whatever would make the count wrong without anyone noticing, such as two
+ * operations with one id or a $ref to another file, is an error, not a guess.
+ */
+/** Far larger than any real specification: a bigger file is probably not one. */
+const MAX_SPEC_CHARS = 20 * 1024 * 1024;
+/** YAML aliases can repeat a node many times ("billion laughs"); this stops that. */
+const MAX_ALIAS_COUNT$1 = 1000;
+/** The methods a path item can have. "query" is new in OpenAPI 3.2. */
+const METHODS = new Set([
+    "get",
+    "put",
+    "post",
+    "delete",
+    "options",
+    "head",
+    "patch",
+    "trace",
+    "query",
+]);
+const SUPPORTED = "roadmap-badges reads OpenAPI 3.0, 3.1 and 3.2, and Swagger 2.0";
+/** Reads the operations of a specification, in the order it lists them. */
+function readOperations(text) {
+    const lines = new LineCounter();
+    const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    const doc = parseDocument(source, { lineCounter: lines, prettyErrors: false });
+    const position = (offset) => {
+        const { line, col } = lines.linePos(offset);
+        return { line, column: col };
+    };
+    if (doc.errors.length > 0) {
+        return {
+            ok: false,
+            problems: doc.errors.map((error) => ({
+                ...position(error.pos[0]),
+                message: `not valid YAML or JSON: ${firstLine$1(error.message)}`,
+            })),
+        };
+    }
+    let data;
+    try {
+        data = doc.toJS({ maxAliasCount: MAX_ALIAS_COUNT$1 });
+    }
+    catch (error) {
+        const message = error instanceof Error ? firstLine$1(error.message) : String(error);
+        return { ok: false, problems: [{ line: 1, column: 1, message }] };
+    }
+    const reader = new Reader(doc, position);
+    const operations = reader.read(data);
+    return reader.problems.length > 0
+        ? {
+            ok: false,
+            problems: reader.problems.toSorted((a, b) => a.line - b.line || a.column - b.column),
+        }
+        : { ok: true, operations };
+}
+class Reader {
+    doc;
+    position;
+    problems = [];
+    constructor(doc, position) {
+        this.doc = doc;
+        this.position = position;
+    }
+    read(data) {
+        if (!isRecord$1(data)) {
+            this.problem([], 'not an OpenAPI specification: it must be a mapping with "openapi" and "paths"');
+            return [];
+        }
+        if (!this.checkVersion(data))
+            return [];
+        // OpenAPI 3.1 allows a specification without paths (only webhooks or
+        // components): it has no operations.
+        if (data.paths === undefined)
+            return [];
+        if (!isRecord$1(data.paths)) {
+            this.problem(["paths"], "paths must be a mapping from each path to its operations");
+            return [];
+        }
+        const operations = [];
+        for (const [route, value] of Object.entries(data.paths)) {
+            // Keys that start with "x-" are extensions, not paths.
+            if (route.startsWith("x-"))
+                continue;
+            const item = this.pathItem(data, route, value);
+            if (item !== undefined)
+                operations.push(...this.operations(route, item.path, item.value));
+        }
+        return operations;
+    }
+    /** True for "openapi: 3.x" and "swagger: 2.0", the versions whose paths it knows. */
+    checkVersion(data) {
+        // Unquoted in YAML, "3.1" and "2.0" are numbers; the specification says
+        // text, but the meaning is clear.
+        const version = (value) => typeof value === "string" || typeof value === "number" ? String(value) : undefined;
+        if ("openapi" in data) {
+            const openapi = version(data.openapi);
+            if (openapi !== undefined && /^3(?:\.\d+){0,2}$/.test(openapi))
+                return true;
+            this.problem(["openapi"], openapi === undefined
+                ? `openapi must be a version such as "3.1.0"; ${SUPPORTED}`
+                : `OpenAPI ${openapi} is not supported: ${SUPPORTED}`);
+            return false;
+        }
+        if ("swagger" in data) {
+            const swagger = version(data.swagger);
+            if (swagger === "2.0" || swagger === "2")
+                return true;
+            this.problem(["swagger"], `Swagger ${swagger ?? "without a version"} is not supported: ${SUPPORTED}`);
+            return false;
+        }
+        this.problem([], 'not an OpenAPI specification: it has no "openapi" or "swagger" field');
+        return false;
+    }
+    /**
+     * The path item at a path, following a $ref inside the same file, as
+     * OpenAPI 3.1 writes shared path items under components/pathItems. A $ref
+     * to another file is not followed: the operations there would be missing
+     * from the count without a word, so it is an error.
+     */
+    pathItem(data, route, value) {
+        const path = ["paths", route];
+        if (!isRecord$1(value)) {
+            this.problem(path, `the path ${route} must be a mapping from each method to its operation`);
+            return undefined;
+        }
+        if (value.$ref === undefined)
+            return { path, value };
+        if (Object.keys(value).some((key) => METHODS.has(key))) {
+            this.problem([...path, "$ref"], `the path ${route} has both a $ref and operations of its own, which OpenAPI leaves undefined: keep one`);
+            return undefined;
+        }
+        const target = resolveRef(data, value.$ref);
+        if ("problem" in target) {
+            this.problem([...path, "$ref"], target.problem);
+            return undefined;
+        }
+        return target;
+    }
+    operations(route, path, item) {
+        const operations = [];
+        for (const [key, value] of Object.entries(item)) {
+            if (!METHODS.has(key)) {
+                // Field names are case-sensitive in OpenAPI, so "GET" is not a method;
+                // skipping it quietly would leave an operation out of the count.
+                if (METHODS.has(key.toLowerCase())) {
+                    this.problem([...path, key], `methods are lowercase in OpenAPI: ${key.toLowerCase()}, not ${key}`, key);
+                }
+                continue;
+            }
+            const name = `${key.toUpperCase()} ${route}`;
+            if (!isRecord$1(value)) {
+                this.problem([...path, key], `the operation ${name} must be a mapping`, key);
+                continue;
+            }
+            let operationId;
+            if (typeof value.operationId === "string") {
+                operationId = value.operationId.trim() || undefined;
+            }
+            else if (value.operationId !== undefined) {
+                this.problem([...path, key, "operationId"], `the operationId of ${name} must be text`);
+                continue;
+            }
+            const summary = typeof value.summary === "string" ? oneLine(value.summary) : "";
+            operations.push({
+                method: key,
+                path: route,
+                operationId,
+                summary: summary === "" ? undefined : summary,
+                ...this.at(path, key),
+            });
+        }
+        return operations;
+    }
+    /** Where the key is written in the mapping at the path, or the mapping itself. */
+    at(path, key) {
+        const offset = (key === undefined ? undefined : keyOffset(this.doc, path, key)) ??
+            nodeOffset(this.doc, key === undefined ? path : [...path, key]);
+        return this.position(offset);
+    }
+    problem(path, message, key) {
+        const where = key === undefined
+            ? this.position(nodeOffset(this.doc, path))
+            : this.at(path.slice(0, -1), key);
+        this.problems.push({ ...where, message });
+    }
+}
+/**
+ * Follows a $ref such as "#/components/pathItems/pets" inside the same file:
+ * a JSON pointer after "#", with "~1" for "/" and "~0" for "~". It follows
+ * one step only; a $ref that leads to another $ref is an error.
+ */
+function resolveRef(data, ref) {
+    if (typeof ref !== "string")
+        return { problem: "$ref must be text" };
+    if (!ref.startsWith("#")) {
+        return {
+            problem: `$ref "${ref}" points to another file, which roadmap-badges does not follow: bundle the specification into one file first`,
+        };
+    }
+    if (!ref.startsWith("#/"))
+        return { problem: `$ref "${ref}" is not a pointer to a path item` };
+    let keys;
+    try {
+        keys = decodeURIComponent(ref.slice(2))
+            .split("/")
+            .map((key) => key.replaceAll("~1", "/").replaceAll("~0", "~"));
+    }
+    catch {
+        return { problem: `$ref "${ref}" is not a valid pointer` };
+    }
+    let value = data;
+    for (const key of keys) {
+        value = isRecord$1(value) && Object.hasOwn(value, key) ? value[key] : undefined;
+    }
+    if (!isRecord$1(value))
+        return { problem: `$ref "${ref}" points to no path item in this file` };
+    if (value.$ref !== undefined) {
+        return { problem: `$ref "${ref}" leads to another $ref, which roadmap-badges does not follow` };
+    }
+    return { path: keys, value };
+}
+/**
+ * The part of an item id that names the operation: its operationId in
+ * lowercase words joined by "-" ("listPets" gives "list-pets"), or, without
+ * one, its method and path ("GET /pets/{petId}" gives "get-pets-pet-id").
+ */
+function operationSlug(operation) {
+    const fromId = operation.operationId === undefined ? "" : slug(operation.operationId);
+    return fromId !== "" ? fromId : slug(`${operation.method} ${operation.path}`);
+}
+function slug(text) {
+    return text
+        .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+}
+/** "GET /pets/{petId}: Info for a specific pet", or without the summary when there is none. */
+function operationTitle(operation) {
+    const name = `${operation.method.toUpperCase()} ${operation.path}`;
+    return operation.summary === undefined ? name : `${name}: ${operation.summary}`;
+}
+function oneLine(text) {
+    return text.replace(/\s+/g, " ").trim();
+}
+/**
+ * Adds to each area with "openapi" one item per operation of its
+ * specification, in the specification's order. An item written by hand in the
+ * same area with the id of an operation takes that operation's place, so it
+ * can be dropped or linked to tests by name; the area's other hand-written
+ * items follow the operations.
+ */
+function expandCatalog(catalog, specifications) {
+    const problems = [];
+    // Every id written by hand, with its area. parseCatalog has already checked
+    // that these are unique; an id made here must not take one from another area.
+    const owners = new Map();
+    for (const area of catalog.areas) {
+        for (const item of area.items)
+            owners.set(item.id, area.id);
+    }
+    const areas = catalog.areas.map((area) => {
+        if (area.openapi === undefined)
+            return area;
+        const file = area.openapi;
+        const own = new Map(area.items.map((item) => [item.id, item]));
+        const made = new Map();
+        const items = [];
+        for (const operation of specifications.get(file) ?? []) {
+            const id = `${area.id}.${operationSlug(operation)}`;
+            const name = `${operation.method.toUpperCase()} ${operation.path}`;
+            const problem = (message) => problems.push({ file, line: operation.line, column: operation.column, message });
+            // The area id and the slug both follow the id rule, so the id does too;
+            // only its length can break it.
+            if (id.length > ID_MAX_LENGTH) {
+                problem(`${name} would get the item id "${id}", longer than ${String(ID_MAX_LENGTH)} characters: give it a shorter operationId`);
+                continue;
+            }
+            const first = made.get(id);
+            if (first !== undefined) {
+                problem(`${name} and ${first.method.toUpperCase()} ${first.path} (line ${String(first.line)}) would both get the item id "${id}": give one of them a different operationId`);
+                continue;
+            }
+            const owner = owners.get(id);
+            if (owner !== undefined && owner !== area.id) {
+                problem(`${name} would get the item id "${id}", which the area "${owner}" already uses`);
+                continue;
+            }
+            made.set(id, operation);
+            items.push(own.get(id) ?? { id, title: operationTitle(operation), evidence: "junit" });
+        }
+        items.push(...area.items.filter((item) => !made.has(item.id)));
+        return { ...area, items };
+    });
+    return { catalog: { ...catalog, areas }, problems };
+}
+
+/**
  * Reads progress.yml and either returns the catalog or lists every problem
  * with the line, column and field where it is.
  *
@@ -42727,7 +43088,10 @@ function parseCatalog(text) {
     if (errors.length > 0 || !checked.success) {
         return { ok: false, errors: sortByPosition(errors) };
     }
-    return { ok: true, catalog: checked.data };
+    // An area that takes its items from OpenAPI may leave out its own; the items
+    // made from the specification are added later, once main.ts has read it.
+    const areas = checked.data.areas.map((area) => ({ ...area, items: area.items ?? [] }));
+    return { ok: true, catalog: { ...checked.data, areas } };
 }
 /** "progress.yml:7:9 areas[0].items[1].title: must not be empty" */
 function formatError(file, error) {
@@ -42811,6 +43175,8 @@ function duplicateIds(data, doc, at) {
             message: `duplicate ${what} id "${value}", first used at line ${String(at(nodeOffset(doc, first)).line)}`,
         });
     };
+    // Ids made from an OpenAPI specification are checked once it is read
+    // (src/catalog/openapi.ts).
     data.areas.forEach((area, a) => {
         if (!isRecord$1(area))
             return;
@@ -42823,29 +43189,6 @@ function duplicateIds(data, doc, at) {
         });
     });
     return errors;
-}
-/**
- * Offset of the node at the path. When the path does not exist (a missing
- * field), it is the offset of the closest parent that does.
- */
-function nodeOffset(doc, path) {
-    for (let length = path.length; length >= 0; length--) {
-        const node = doc.getIn(path.slice(0, length), true);
-        if (hasRange(node))
-            return node.range[0];
-    }
-    return 0;
-}
-/** Offset of a key inside the mapping at the path. */
-function keyOffset(doc, path, key) {
-    const map = doc.getIn(path, true);
-    if (!isMap(map))
-        return undefined;
-    const pair = map.items.find((p) => isScalar(p.key) && p.key.value === key);
-    return pair && hasRange(pair.key) ? pair.key.range[0] : undefined;
-}
-function hasRange(node) {
-    return isRecord$1(node) && Array.isArray(node.range) && typeof node.range[0] === "number";
 }
 function valueAt(data, path) {
     let current = data;
@@ -42886,12 +43229,6 @@ function describeValue(value) {
     if (value === null || value === undefined)
         return "empty";
     return "a mapping";
-}
-function firstLine$1(message) {
-    return message.split("\n", 1)[0] ?? message;
-}
-function isRecord$1(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function sortByPosition(errors) {
     return errors.toSorted((a, b) => a.line - b.line || a.column - b.column);
@@ -43072,6 +43409,7 @@ function evaluate(catalog, cases, metrics = new Map()) {
         return {
             id: area.id,
             title: area.title,
+            ...(area.openapi === undefined ? {} : { openapi: area.openapi }),
             ...progress(items),
             dropped: items.filter((item) => item.status === "dropped").length,
             items,
@@ -46006,6 +46344,9 @@ function areaSection(area, options) {
     return [
         `<section id="area-${area.id}" aria-labelledby="title-${area.id}">`,
         `<h2 id="title-${area.id}">${h$1(area.title, 100)} <span class="count">${count}</span></h2>`,
+        ...(area.openapi === undefined
+            ? []
+            : [`<p class="note">One item per operation in ${specLink(area.openapi, options)}.</p>`]),
         rows.length === 0
             ? '<p class="empty">This area has no items yet.</p>'
             : [
@@ -46016,6 +46357,13 @@ function areaSection(area, options) {
             ].join("\n"),
         "</section>",
     ].join("\n");
+}
+/** The specification's path, linked to the file at the run's commit when it is one. */
+function specLink(path, { source, isFile }) {
+    const name = `<code>${h$1(path, 200)}</code>`;
+    return source !== undefined && isFile(path)
+        ? `<a href="${escapeXml(fileUrl(source, path))}">${name}</a>`
+        : name;
 }
 function itemRow(item, options) {
     const group = mapGroup(item.status);
@@ -46544,9 +46892,22 @@ async function run(runner) {
             .split("\n")
             .map((line) => line.trim())
             .filter((line) => line !== "");
-        const catalog = await readCatalog(runner, path);
-        if (catalog === undefined)
+        const written = await readCatalog(runner, path);
+        if (written === undefined)
             return;
+        const expanded = await readOpenApi(runner, written);
+        if (expanded === undefined)
+            return;
+        const { catalog, specifications } = expanded;
+        describeCatalog(runner, path, catalog);
+        for (const [file, operations] of specifications) {
+            runner.info(`roadmap-badges: read ${plural(operations.length, "operation")} from ${file}.`);
+            if (operations.length === 0) {
+                const areas = catalog.areas.filter((area) => area.openapi === file).map((area) => area.id);
+                runner.warning(`roadmap-badges: ${file} has no operations, so ${areas.length === 1 ? "the area" : "the areas"} ` +
+                    `${areas.join(", ")} ${areas.length === 1 ? "gets" : "get"} no items from it.`);
+            }
+        }
         if (patterns.length === 0 && needsReports(catalog)) {
             const message = "roadmap-badges: the catalog has items proved by tests, but no reports were given. " +
                 'Set the "reports" input to the JUnit XML files that your tests write.';
@@ -46611,7 +46972,11 @@ async function run(runner) {
         if (history !== undefined) {
             historyNote = writeHistory(runner, { catalog, result, history, output, folder });
         }
-        await runner.addSummary(summary(path, catalog, result, reports.files, metrics.size) +
+        await runner.addSummary(summary(path, catalog, result, {
+            reports: reports.files,
+            metricFiles: metrics.size,
+            specifications: specifications.size,
+        }) +
             `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
             `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n` +
             historyNote);
@@ -46649,14 +47014,88 @@ async function readCatalog(runner, path) {
             "\n");
         return undefined;
     }
-    const counts = countItems(result.catalog);
-    runner.info(`roadmap-badges: read ${path} for ${result.catalog.project}: ` +
+    return result.catalog;
+}
+/** Logs what the catalog holds, with the items made from OpenAPI, and sets the outputs. */
+function describeCatalog(runner, path, catalog) {
+    const counts = countItems(catalog);
+    runner.info(`roadmap-badges: read ${path} for ${catalog.project}: ` +
         `${plural(counts.areas, "area")}, ${plural(counts.items, "item")}` +
         (counts.dropped > 0 ? ` and ${String(counts.dropped)} dropped.` : "."));
     runner.setOutput("areas", String(counts.areas));
     runner.setOutput("items", String(counts.items));
     runner.setOutput("dropped", String(counts.dropped));
-    return result.catalog;
+}
+/**
+ * Reads the OpenAPI specification of every area that has one, once per file,
+ * and adds an item for each operation (src/catalog/openapi.ts). A
+ * specification that is missing or cannot be read, or operations whose items
+ * would clash, fail the step: like a metric file, a quiet zero would hide the
+ * mistake. On a problem it fails the step and returns undefined.
+ */
+async function readOpenApi(runner, catalog) {
+    const specifications = new Map();
+    const problems = [];
+    const tried = new Set();
+    for (const area of catalog.areas) {
+        const file = area.openapi;
+        if (file === undefined || tried.has(file))
+            continue;
+        tried.add(file);
+        let text;
+        try {
+            text = runner.readFile(file);
+        }
+        catch (error) {
+            const reason = error instanceof Error ? firstLine(error.message) : String(error);
+            problems.push({ message: `cannot read ${file}: ${reason}` });
+            continue;
+        }
+        if (text === undefined) {
+            problems.push({
+                message: `no OpenAPI specification at ${file}, which the area ${area.id} reads`,
+            });
+            continue;
+        }
+        if (text.length > MAX_SPEC_CHARS) {
+            problems.push({
+                message: `${file} is larger than ${String(MAX_SPEC_CHARS / 1024 / 1024)} MB`,
+            });
+            continue;
+        }
+        const read = readOperations(text);
+        if (read.ok) {
+            specifications.set(file, read.operations);
+            continue;
+        }
+        problems.push(...read.problems.map((problem) => located(file, problem)));
+    }
+    if (problems.length > 0)
+        return failOpenApi(runner, problems);
+    const expanded = expandCatalog(catalog, specifications);
+    if (expanded.problems.length > 0) {
+        return failOpenApi(runner, expanded.problems.map((problem) => located(problem.file, problem)));
+    }
+    return { catalog: expanded.catalog, specifications };
+}
+/** A problem at a place in a specification, as "openapi.yaml:12:5 message". */
+function located(file, { line, column, message }) {
+    return {
+        message: `${file}:${String(line)}:${String(column)} ${message}`,
+        location: { file, line, column },
+    };
+}
+/** Shows the problems with the specifications and fails the step. */
+async function failOpenApi(runner, problems) {
+    for (const { message, location } of problems) {
+        runner.error(`roadmap-badges: ${message}`, location);
+    }
+    const count = plural(problems.length, "problem");
+    runner.setFailed(`roadmap-badges: ${count} with the OpenAPI specifications.`);
+    await runner.addSummary(`${HEADING}${count} with the OpenAPI specifications:\n\n` +
+        problems.map(({ message }) => `- ${codeSpan(message)}`).join("\n") +
+        "\n");
+    return undefined;
 }
 /**
  * Reads every report that the patterns match. A pattern that matches nothing
@@ -46889,13 +47328,15 @@ function orphanMessage(tag, tests) {
     const more = tests.length > 1 ? ` and ${plural(tests.length - 1, "more test")}` : "";
     return `roadmap-badges: the tag @${tag}${where}${more} matches no item in the catalog. Is the id misspelt?`;
 }
-function summary(path, catalog, result, reports, metricFiles) {
+function summary(path, catalog, result, read) {
     const rows = result.areas.map((area) => `| ${tableCell(area.title)} | ${String(area.done)} | ${String(area.total)} | ` +
         `${area.percent === null ? "no items" : `${String(area.percent)}%`} | ${String(area.dropped)} |`);
-    const metrics = metricFiles === 0 ? "" : `, ${plural(metricFiles, "metric file")}`;
-    const source = reports === 0
-        ? `Catalog ${codeSpan(path)}${metrics}, no test reports.`
-        : `Catalog ${codeSpan(path)}${metrics}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
+    const specifications = read.specifications === 0 ? "" : `, ${plural(read.specifications, "OpenAPI specification")}`;
+    const metrics = read.metricFiles === 0 ? "" : `, ${plural(read.metricFiles, "metric file")}`;
+    const files = `${specifications}${metrics}`;
+    const source = read.reports === 0
+        ? `Catalog ${codeSpan(path)}${files}, no test reports.`
+        : `Catalog ${codeSpan(path)}${files}, ${plural(read.reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
     let text = `${HEADING}**${tableCell(catalog.project)}**: ${progressWords(result)}. ${source}\n\n` +
         "| Area | Done | Items | Progress | Dropped |\n| --- | ---: | ---: | ---: | ---: |\n" +
         rows.join("\n") +
