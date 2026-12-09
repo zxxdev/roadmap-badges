@@ -9,6 +9,12 @@
  */
 import { normalize, posix } from "node:path";
 import { buildBadges } from "./badges/build.js";
+import {
+  expandCatalog,
+  MAX_SPEC_CHARS,
+  readOperations,
+  type Operation,
+} from "./catalog/openapi.js";
 import { formatError, parseCatalog } from "./catalog/parse.js";
 import type { Catalog } from "./catalog/schema.js";
 import { evaluate, type Evaluation, type Test } from "./evidence/evaluate.js";
@@ -80,8 +86,22 @@ export async function run(runner: Runner): Promise<void> {
       .map((line) => line.trim())
       .filter((line) => line !== "");
 
-    const catalog = await readCatalog(runner, path);
-    if (catalog === undefined) return;
+    const written = await readCatalog(runner, path);
+    if (written === undefined) return;
+    const expanded = await readOpenApi(runner, written);
+    if (expanded === undefined) return;
+    const { catalog, specifications } = expanded;
+    describeCatalog(runner, path, catalog);
+    for (const [file, operations] of specifications) {
+      runner.info(`roadmap-badges: read ${plural(operations.length, "operation")} from ${file}.`);
+      if (operations.length === 0) {
+        const areas = catalog.areas.filter((area) => area.openapi === file).map((area) => area.id);
+        runner.warning(
+          `roadmap-badges: ${file} has no operations, so ${areas.length === 1 ? "the area" : "the areas"} ` +
+            `${areas.join(", ")} ${areas.length === 1 ? "gets" : "get"} no items from it.`,
+        );
+      }
+    }
 
     if (patterns.length === 0 && needsReports(catalog)) {
       const message =
@@ -157,7 +177,11 @@ export async function run(runner: Runner): Promise<void> {
     }
 
     await runner.addSummary(
-      summary(path, catalog, result, reports.files, metrics.size) +
+      summary(path, catalog, result, {
+        reports: reports.files,
+        metricFiles: metrics.size,
+        specifications: specifications.size,
+      }) +
         `\n${plural(badges.length, "badge")}, the progress map (${codeSpan(MAP_FILE)}) and ` +
         `the report (${codeSpan(REPORT_FILE)}) written to ${codeSpan(folder)}.\n` +
         historyNote,
@@ -204,17 +228,106 @@ async function readCatalog(runner: Runner, path: string): Promise<Catalog | unde
     );
     return undefined;
   }
+  return result.catalog;
+}
 
-  const counts = countItems(result.catalog);
+/** Logs what the catalog holds, with the items made from OpenAPI, and sets the outputs. */
+function describeCatalog(runner: Runner, path: string, catalog: Catalog): void {
+  const counts = countItems(catalog);
   runner.info(
-    `roadmap-badges: read ${path} for ${result.catalog.project}: ` +
+    `roadmap-badges: read ${path} for ${catalog.project}: ` +
       `${plural(counts.areas, "area")}, ${plural(counts.items, "item")}` +
       (counts.dropped > 0 ? ` and ${String(counts.dropped)} dropped.` : "."),
   );
   runner.setOutput("areas", String(counts.areas));
   runner.setOutput("items", String(counts.items));
   runner.setOutput("dropped", String(counts.dropped));
-  return result.catalog;
+}
+
+/**
+ * Reads the OpenAPI specification of every area that has one, once per file,
+ * and adds an item for each operation (src/catalog/openapi.ts). A
+ * specification that is missing or cannot be read, or operations whose items
+ * would clash, fail the step: like a metric file, a quiet zero would hide the
+ * mistake. On a problem it fails the step and returns undefined.
+ */
+async function readOpenApi(
+  runner: Runner,
+  catalog: Catalog,
+): Promise<{ catalog: Catalog; specifications: Map<string, Operation[]> } | undefined> {
+  const specifications = new Map<string, Operation[]>();
+  const problems: { message: string; location?: FileLocation | undefined }[] = [];
+  const tried = new Set<string>();
+  for (const area of catalog.areas) {
+    const file = area.openapi;
+    if (file === undefined || tried.has(file)) continue;
+    tried.add(file);
+    let text: string | undefined;
+    try {
+      text = runner.readFile(file);
+    } catch (error) {
+      const reason = error instanceof Error ? firstLine(error.message) : String(error);
+      problems.push({ message: `cannot read ${file}: ${reason}` });
+      continue;
+    }
+    if (text === undefined) {
+      problems.push({
+        message: `no OpenAPI specification at ${file}, which the area ${area.id} reads`,
+      });
+      continue;
+    }
+    if (text.length > MAX_SPEC_CHARS) {
+      problems.push({
+        message: `${file} is larger than ${String(MAX_SPEC_CHARS / 1024 / 1024)} MB`,
+      });
+      continue;
+    }
+    const read = readOperations(text);
+    if (read.ok) {
+      specifications.set(file, read.operations);
+      continue;
+    }
+    problems.push(...read.problems.map((problem) => located(file, problem)));
+  }
+  if (problems.length > 0) return failOpenApi(runner, problems);
+
+  const expanded = expandCatalog(catalog, specifications);
+  if (expanded.problems.length > 0) {
+    return failOpenApi(
+      runner,
+      expanded.problems.map((problem) => located(problem.file, problem)),
+    );
+  }
+  return { catalog: expanded.catalog, specifications };
+}
+
+/** A problem at a place in a specification, as "openapi.yaml:12:5 message". */
+function located(
+  file: string,
+  { line, column, message }: { line: number; column: number; message: string },
+): { message: string; location: FileLocation } {
+  return {
+    message: `${file}:${String(line)}:${String(column)} ${message}`,
+    location: { file, line, column },
+  };
+}
+
+/** Shows the problems with the specifications and fails the step. */
+async function failOpenApi(
+  runner: Runner,
+  problems: readonly { message: string; location?: FileLocation | undefined }[],
+): Promise<undefined> {
+  for (const { message, location } of problems) {
+    runner.error(`roadmap-badges: ${message}`, location);
+  }
+  const count = plural(problems.length, "problem");
+  runner.setFailed(`roadmap-badges: ${count} with the OpenAPI specifications.`);
+  await runner.addSummary(
+    `${HEADING}${count} with the OpenAPI specifications:\n\n` +
+      problems.map(({ message }) => `- ${codeSpan(message)}`).join("\n") +
+      "\n",
+  );
+  return undefined;
 }
 
 /**
@@ -491,23 +604,27 @@ function orphanMessage(tag: string, tests: readonly Test[]): string {
   return `roadmap-badges: the tag @${tag}${where}${more} matches no item in the catalog. Is the id misspelt?`;
 }
 
-function summary(
-  path: string,
-  catalog: Catalog,
-  result: Evaluation,
-  reports: number,
-  metricFiles: number,
-): string {
+/** How many files of each kind the run read, besides the catalog. */
+interface FilesRead {
+  reports: number;
+  metricFiles: number;
+  specifications: number;
+}
+
+function summary(path: string, catalog: Catalog, result: Evaluation, read: FilesRead): string {
   const rows = result.areas.map(
     (area) =>
       `| ${tableCell(area.title)} | ${String(area.done)} | ${String(area.total)} | ` +
       `${area.percent === null ? "no items" : `${String(area.percent)}%`} | ${String(area.dropped)} |`,
   );
-  const metrics = metricFiles === 0 ? "" : `, ${plural(metricFiles, "metric file")}`;
+  const specifications =
+    read.specifications === 0 ? "" : `, ${plural(read.specifications, "OpenAPI specification")}`;
+  const metrics = read.metricFiles === 0 ? "" : `, ${plural(read.metricFiles, "metric file")}`;
+  const files = `${specifications}${metrics}`;
   const source =
-    reports === 0
-      ? `Catalog ${codeSpan(path)}${metrics}, no test reports.`
-      : `Catalog ${codeSpan(path)}${metrics}, ${plural(reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
+    read.reports === 0
+      ? `Catalog ${codeSpan(path)}${files}, no test reports.`
+      : `Catalog ${codeSpan(path)}${files}, ${plural(read.reports, "JUnit report")} with ${plural(result.tests.length, "test")}.`;
 
   let text =
     `${HEADING}**${tableCell(catalog.project)}**: ${progressWords(result)}. ${source}\n\n` +

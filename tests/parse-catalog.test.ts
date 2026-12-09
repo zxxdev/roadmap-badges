@@ -255,6 +255,67 @@ describe("parseCatalog @catalog.read", () => {
   });
 });
 
+describe("parseCatalog: areas from OpenAPI @catalog.openapi", () => {
+  it("accepts an area with an openapi file and no items, and gives it an empty list", () => {
+    const result = parseCatalog(
+      yaml(
+        "project: demo",
+        "areas:",
+        "  - id: api",
+        "    title: API",
+        "    openapi: spec/openapi.yaml",
+      ),
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.catalog.areas[0]).toEqual({
+      id: "api",
+      title: "API",
+      openapi: "spec/openapi.yaml",
+      items: [],
+    });
+  });
+
+  it("accepts openapi and items together", () => {
+    const result = parseCatalog(
+      VALID.replace("    title: API\n", "    title: API\n    openapi: openapi.json\n"),
+    );
+    expect(result.ok && result.catalog.areas[0]?.items).toHaveLength(2);
+  });
+
+  it("needs items, openapi or both", () => {
+    expect(errorsOf(yaml("project: demo", "areas:", "  - id: api", "    title: API"))).toEqual([
+      {
+        line: 3,
+        column: 5,
+        field: "areas[0].items",
+        message: "missing required field; an area needs items, openapi or both",
+      },
+    ]);
+  });
+
+  it("needs the openapi file to be inside the repository", () => {
+    for (const bad of [
+      "../openapi.yaml",
+      "/etc/openapi.yaml",
+      "C:/openapi.yaml",
+      "spec\\openapi.yaml",
+    ]) {
+      const errors = errorsOf(
+        yaml("project: demo", "areas:", "  - id: api", "    title: API", `    openapi: '${bad}'`),
+      );
+      expect(errors).toEqual([
+        {
+          line: 5,
+          column: 14,
+          field: "areas[0].openapi",
+          message:
+            'must be a path inside the repository with "/" between folders, such as "coverage/coverage-summary.json"',
+        },
+      ]);
+    }
+  });
+});
+
 describe("parseCatalog: badge thresholds @outputs.badges", () => {
   /** VALID with a badges block after the project line. */
   const withThresholds = (...lines: string[]) =>

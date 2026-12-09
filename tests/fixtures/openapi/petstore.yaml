@@ -1,0 +1,30 @@
+# An example specification for tests/fixtures/openapi/catalog.yml. The path
+# item for /pets/{petId} is shared under components, as OpenAPI 3.1 allows.
+openapi: 3.1.0
+info:
+  title: Pet store (example)
+  version: 1.0.0
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: List all pets
+    post:
+      operationId: createPet
+      summary: Create a pet
+  /pets/{petId}:
+    $ref: "#/components/pathItems/pet"
+components:
+  pathItems:
+    pet:
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: string
+      get:
+        summary: Info for a specific pet
+      delete:
+        operationId: deletePet
+        summary: Delete a pet

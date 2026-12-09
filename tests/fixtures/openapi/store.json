@@ -1,0 +1,12 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Store (example)", "version": "1.0.0" },
+  "paths": {
+    "/orders": {
+      "post": { "operationId": "placeOrder", "summary": "Place an order" }
+    },
+    "/orders/{orderId}": {
+      "get": { "operationId": "getOrderById", "summary": "Find an order by its id" }
+    }
+  }
+}

@@ -15,13 +15,14 @@ export const JSON_SCHEMA_URL =
  * an id must be easy to type and must not contain spaces or "@".
  */
 export const ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+export const ID_MAX_LENGTH = 64;
 const ID_RULE =
   'must be lowercase letters and digits, joined by single "." or "-" (for example "api.get-user")';
 
 const id = (what: string) =>
   z
     .string()
-    .max(64, { error: "must be at most 64 characters" })
+    .max(ID_MAX_LENGTH, { error: `must be at most ${String(ID_MAX_LENGTH)} characters` })
     .regex(ID_PATTERN, { error: ID_RULE })
     .meta({ description: `${what} Lowercase letters and digits joined by "." or "-".` });
 
@@ -93,14 +94,16 @@ const PATH_RULE =
 export const FIELD_PATTERN = /^[^.\s]+(?:\.[^.\s]+)*$/;
 const FIELD_RULE = 'must be keys joined by single dots, without spaces, such as "total.lines.pct"';
 
-const metricFile = z
-  .string()
-  .max(500, { error: "must be at most 500 characters" })
-  .regex(RELATIVE_PATH, { error: PATH_RULE })
-  .meta({
-    description:
-      'The JSON file with the number, relative to the repository root, such as "coverage/coverage-summary.json".',
-  });
+const repositoryFile = (description: string) =>
+  z
+    .string()
+    .max(500, { error: "must be at most 500 characters" })
+    .regex(RELATIVE_PATH, { error: PATH_RULE })
+    .meta({ description });
+
+const metricFile = repositoryFile(
+  'The JSON file with the number, relative to the repository root, such as "coverage/coverage-summary.json".',
+);
 
 /** zod 4 refuses Infinity and NaN, which YAML can write as .inf and .nan. */
 const target = (description: string) => z.number().optional().meta({ description });
@@ -147,11 +150,31 @@ export const EVIDENCE_TYPES = ["junit", "metric", "manual"] as const;
 
 const item = z.discriminatedUnion("evidence", [junitItem, metricItem, manualItem]);
 
+/**
+ * An area lists its items, takes them from the operations of an OpenAPI
+ * specification (src/catalog/openapi.ts), or both: an item written by hand
+ * with the id of an operation takes that operation's place.
+ */
 const area = z
   .strictObject({
     id: id("Unique id of the area; it names the area's badge file."),
     title: text("The area's name, shown on its badge and in the report."),
-    items: z.array(item).meta({ description: "What the area sets out to do." }),
+    openapi: repositoryFile(
+      'An OpenAPI specification, in YAML or JSON, relative to the repository root, such as "openapi.yaml". Each operation becomes an item with the id <area id>.<operation>, proved by the tests tagged with it.',
+    ).optional(),
+    items: z.array(item).optional().meta({
+      description:
+        "What the area sets out to do. With openapi, an item with the id of an operation takes its place.",
+    }),
+  })
+  .superRefine((area, ctx) => {
+    if (area.items === undefined && area.openapi === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["items"],
+        message: "missing required field; an area needs items, openapi or both",
+      });
+    }
   })
   .meta({ description: "A group of items with its own badge." });
 
@@ -221,9 +244,15 @@ export const catalogSchema = z
       "What a project sets out to do (progress.yml). roadmap-badges computes the progress from it and from the test results.",
   });
 
-export type Catalog = z.infer<typeof catalogSchema>;
-export type CatalogArea = Catalog["areas"][number];
-export type CatalogItem = CatalogArea["items"][number];
+/** The catalog as written: an area may leave out its items. */
+export type CatalogFile = z.infer<typeof catalogSchema>;
+export type CatalogItem = NonNullable<CatalogFile["areas"][number]["items"]>[number];
+/**
+ * The catalog as the rest of the action sees it: every area has its items,
+ * including the ones made from its OpenAPI specification.
+ */
+export type CatalogArea = Omit<CatalogFile["areas"][number], "items"> & { items: CatalogItem[] };
+export type Catalog = Omit<CatalogFile, "areas"> & { areas: CatalogArea[] };
 export type Threshold = NonNullable<NonNullable<Catalog["badges"]>["thresholds"]>[number];
 
 /**

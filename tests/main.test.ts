@@ -625,6 +625,184 @@ areas:
   });
 });
 
+describe("run with OpenAPI areas @catalog.openapi", () => {
+  const OPENAPI_CATALOG = `project: demo
+areas:
+  - id: api
+    title: API
+    openapi: openapi.yaml
+    items:
+      - id: api.delete-pet
+        title: Delete a pet
+        evidence: junit
+        dropped: Not offered yet
+      - id: api.docs
+        title: API guide
+        evidence: manual
+        done: true
+`;
+  const SPEC = `openapi: 3.1.0
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: List all pets
+    post:
+      operationId: createPet
+  /pets/{petId}:
+    get: {}
+    delete:
+      operationId: deletePet
+`;
+  const REPORT = report(
+    `<testcase classname="tests/pets.test.ts" name="lists pets @api.list-pets"/>`,
+    `<testcase classname="tests/pets.test.ts" name="gets one pet @api.get-pets-pet-id"><failure/></testcase>`,
+  );
+
+  it("adds an item per operation, in place of the hand-written one with its id", async () => {
+    const { runner, done } = fakeRunner(
+      { reports: "junit.xml" },
+      { "progress.yml": OPENAPI_CATALOG, "openapi.yaml": SPEC, "junit.xml": REPORT },
+      {},
+      {
+        GITHUB_SERVER_URL: "https://github.com",
+        GITHUB_REPOSITORY: "octo/pets",
+        GITHUB_SHA: "a".repeat(40),
+      },
+    );
+    await run(runner);
+
+    expect(done.failed).toBeUndefined();
+    expect(done.errors).toEqual([]);
+    expect(done.warnings).toEqual([]);
+    expect(done.logs.slice(0, 2)).toEqual([
+      "roadmap-badges: read progress.yml for demo: 1 area, 4 items and 1 dropped.",
+      "roadmap-badges: read 4 operations from openapi.yaml.",
+    ]);
+    expect(done.logs).toContain("roadmap-badges: 2 of 4 items done (50%).");
+    expect(done.outputs).toMatchObject({ items: "4", dropped: "1", done: "2", percent: "50" });
+    expect(done.summary).toContain(
+      "Catalog `progress.yml`, 1 OpenAPI specification, 1 JUnit report with 2 tests.",
+    );
+    expect(done.summary).toContain(
+      "| `api.create-pet` POST /pets | API | no test is tagged @api.create-pet |",
+    );
+
+    const html = done.written["roadmap-badges/progress.html"] ?? "";
+    expect(html).toContain(
+      '<p class="note">One item per operation in <a href="https://github.com/octo/pets/blob/' +
+        "a".repeat(40) +
+        '/openapi.yaml"><code>openapi.yaml</code></a>.</p>',
+    );
+    const ids = [...html.matchAll(/<tr id="item-([^"]+)"/g)].map((match) => match[1]);
+    expect(ids).toEqual([
+      "api.list-pets",
+      "api.create-pet",
+      "api.get-pets-pet-id",
+      "api.delete-pet",
+      "api.docs",
+    ]);
+    expect(html).toContain('<span class="title">GET /pets: List all pets</span>');
+  });
+
+  it("warns when a specification has no operations", async () => {
+    const { runner, done } = fakeRunner(
+      {},
+      {
+        "progress.yml": OPENAPI_CATALOG,
+        "openapi.yaml": "openapi: 3.1.0\nwebhooks: {}\n",
+      },
+    );
+    await run(runner);
+
+    expect(done.failed).toBeUndefined();
+    expect(done.warnings).toEqual([
+      "roadmap-badges: openapi.yaml has no operations, so the area api gets no items from it.",
+    ]);
+    expect(done.logs).toContain("roadmap-badges: 1 of 1 item done (100%).");
+  });
+
+  it("fails before writing anything when the specification is missing", async () => {
+    const { runner, done } = fakeRunner({}, { "progress.yml": OPENAPI_CATALOG });
+    await run(runner);
+
+    expect(done.errors).toEqual([
+      {
+        message:
+          "roadmap-badges: no OpenAPI specification at openapi.yaml, which the area api reads",
+        location: undefined,
+      },
+    ]);
+    expect(done.failed).toBe("roadmap-badges: 1 problem with the OpenAPI specifications.");
+    expect(done.summary).toContain("1 problem with the OpenAPI specifications:");
+    expect(done.written).toEqual({});
+    expect(done.outputs).toEqual({});
+  });
+
+  it("shows each problem in the specification on its line", async () => {
+    const spec = SPEC.replace("operationId: createPet", "operationId: listPets").replace(
+      "    get: {}",
+      "    GET: {}",
+    );
+    const { runner, done } = fakeRunner(
+      {},
+      { "progress.yml": OPENAPI_CATALOG, "openapi.yaml": spec },
+    );
+    await run(runner);
+
+    expect(done.errors).toEqual([
+      {
+        message: "roadmap-badges: openapi.yaml:10:5 methods are lowercase in OpenAPI: get, not GET",
+        location: { file: "openapi.yaml", line: 10, column: 5 },
+      },
+    ]);
+    expect(done.written).toEqual({});
+
+    const clash = fakeRunner(
+      {},
+      { "progress.yml": OPENAPI_CATALOG, "openapi.yaml": SPEC.replace("createPet", "listPets") },
+    );
+    await run(clash.runner);
+    expect(clash.done.errors).toEqual([
+      {
+        message:
+          'roadmap-badges: openapi.yaml:7:5 POST /pets and GET /pets (line 4) would both get the item id "api.list-pets": give one of them a different operationId',
+        location: { file: "openapi.yaml", line: 7, column: 5 },
+      },
+    ]);
+    expect(clash.done.failed).toBe("roadmap-badges: 1 problem with the OpenAPI specifications.");
+  });
+
+  it("reads a specification once when two areas share it", async () => {
+    const catalog = `project: demo
+areas:
+  - id: v1
+    title: v1
+    openapi: openapi.yaml
+  - id: v2
+    title: v2
+    openapi: openapi.yaml
+`;
+    const files: Record<string, string> = {
+      "progress.yml": catalog,
+      "openapi.yaml": SPEC,
+      "junit.xml": REPORT,
+    };
+    const { runner, done } = fakeRunner({ reports: "junit.xml" }, files);
+    const read: string[] = [];
+    runner.readFile = (path) => {
+      read.push(path);
+      return files[path];
+    };
+    await run(runner);
+
+    expect(read.filter((path) => path === "openapi.yaml")).toHaveLength(1);
+    expect(done.outputs.items).toBe("8");
+    // The tests are tagged for the area api, which this catalog does not have.
+    expect(done.warnings).toHaveLength(2);
+  });
+});
+
 describe("run with tags that match no item @evidence.link", () => {
   const typo = report(
     `<testcase classname="api" name="gets a user @api.get"/>`,
