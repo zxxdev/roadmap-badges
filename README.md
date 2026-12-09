@@ -507,7 +507,8 @@ The step fails before writing anything, with the file, line and column, when the
 otherwise be wrong without anyone noticing: the specification is missing, does not parse or is
 not OpenAPI; two operations would get the same id (give one an `operationId`); an id would be
 longer than 64 characters or is used by another area; a method is written in uppercase, which
-OpenAPI does not read as a method; or a path item has a `$ref` to another file. A `$ref` to a
+OpenAPI does not read as a method, or `query` is used before OpenAPI 3.2; or a path item has a
+`$ref` to another file. A `$ref` to a
 path item in the same file, such as `#/components/pathItems/pet`, is followed. A specification
 with no operations is a warning.
 
@@ -699,11 +700,12 @@ Metric files are read only at paths the catalog's rules allow: relative, inside 
 without `..`. They are parsed with `JSON.parse`, a file over 50 MB is refused unparsed, and the
 field only follows the file's own keys, never inherited ones such as `constructor`.
 
-OpenAPI specifications are read the same way: only at paths inside the repository, as data, with
-alias expansion capped and a file over 20 MB refused unparsed. The action follows a `$ref` only to
-a path item in the same file, never to another file or a URL, so it reads nothing outside the
-repository and makes no requests. Summaries from the specification are escaped like any other
-title.
+OpenAPI specifications are read the same way: the catalog's path must be relative, without `..`,
+and the file is parsed as data, with alias expansion capped; a file of more than 20 million
+characters is refused before it is parsed. The action follows a `$ref` only to a path item in the
+same file, never to another file or a URL, so it makes no requests. Like metric files, the path is
+not resolved further: a symbolic link committed in the repository is followed. Summaries from the
+specification are escaped like any other title.
 
 The history file is read as data with `JSON.parse` and checked against its schema; a file over 50
 MB is refused unread. The history page and chart are built like the report: every text from the
