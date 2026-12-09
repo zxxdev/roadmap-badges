@@ -200,6 +200,23 @@ describe("readOperations refuses what would make the count wrong @catalog.openap
     ]);
   });
 
+  it("refuses the query method before OpenAPI 3.2, where it is not a method", () => {
+    expect(problemsOf(yaml("openapi: 3.1.0", "paths:", "  /search:", "    query: {}"))).toEqual([
+      {
+        line: 4,
+        column: 5,
+        message:
+          "query is a method only from OpenAPI 3.2 on, and this specification is OpenAPI 3.1.0",
+      },
+    ]);
+    expect(problemsOf(yaml('swagger: "2.0"', "paths:", "  /a:", "    query: {}"))[0]?.message).toBe(
+      "query is a method only from OpenAPI 3.2 on, and this specification is Swagger 2.0",
+    );
+    expect(operationsOf(yaml("openapi: 3.3.0", "paths:", "  /a:", "    query: {}"))).toEqual([
+      "QUERY /a @4:5",
+    ]);
+  });
+
   it("refuses paths, path items and operations that are not mappings", () => {
     expect(problemsOf(yaml("openapi: 3.0.0", "paths: []"))).toEqual([
       { line: 2, column: 8, message: "paths must be a mapping from each path to its operations" },
