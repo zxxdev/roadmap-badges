@@ -42736,7 +42736,7 @@ function firstLine$1(message) {
 const MAX_SPEC_CHARS = 20 * 1024 * 1024;
 /** YAML aliases can repeat a node many times ("billion laughs"); this stops that. */
 const MAX_ALIAS_COUNT$1 = 1000;
-/** The methods a path item can have. "query" is new in OpenAPI 3.2. */
+/** The methods a path item can have. "query" is new in OpenAPI 3.2, and only counts from there. */
 const METHODS = new Set([
     "get",
     "put",
@@ -42788,6 +42788,10 @@ class Reader {
     doc;
     position;
     problems = [];
+    /** "OpenAPI 3.1.0" or "Swagger 2.0", for messages. */
+    version = "";
+    /** Whether "query" is a method: only from OpenAPI 3.2 on. */
+    hasQuery = false;
     constructor(doc, position) {
         this.doc = doc;
         this.position = position;
@@ -42825,8 +42829,11 @@ class Reader {
         const version = (value) => typeof value === "string" || typeof value === "number" ? String(value) : undefined;
         if ("openapi" in data) {
             const openapi = version(data.openapi);
-            if (openapi !== undefined && /^3(?:\.\d+){0,2}$/.test(openapi))
+            if (openapi !== undefined && /^3(?:\.\d+){0,2}$/.test(openapi)) {
+                this.version = `OpenAPI ${openapi}`;
+                this.hasQuery = Number(openapi.split(".")[1] ?? "0") >= 2;
                 return true;
+            }
             this.problem(["openapi"], openapi === undefined
                 ? `openapi must be a version such as "3.1.0"; ${SUPPORTED}`
                 : `OpenAPI ${openapi} is not supported: ${SUPPORTED}`);
@@ -42834,8 +42841,10 @@ class Reader {
         }
         if ("swagger" in data) {
             const swagger = version(data.swagger);
-            if (swagger === "2.0" || swagger === "2")
+            if (swagger === "2.0" || swagger === "2") {
+                this.version = "Swagger 2.0";
                 return true;
+            }
             this.problem(["swagger"], `Swagger ${swagger ?? "without a version"} is not supported: ${SUPPORTED}`);
             return false;
         }
@@ -42876,6 +42885,12 @@ class Reader {
                 if (METHODS.has(key.toLowerCase())) {
                     this.problem([...path, key], `methods are lowercase in OpenAPI: ${key.toLowerCase()}, not ${key}`, key);
                 }
+                continue;
+            }
+            // Before 3.2, "query" is not a method; counting it would add an item
+            // that the API does not have.
+            if (key === "query" && !this.hasQuery) {
+                this.problem([...path, key], `query is a method only from OpenAPI 3.2 on, and this specification is ${this.version}`, key);
                 continue;
             }
             const name = `${key.toUpperCase()} ${route}`;
