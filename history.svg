@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="260" viewBox="0 0 480 260" role="img" aria-label="roadmap-badges progress history: 14 of 17 items done on 2026-12-07, 8 points since 2026-11-30">
-  <title>roadmap-badges progress history: 14 of 17 items done on 2026-12-07, 8 points since 2026-11-30</title>
-  <desc>Items done went from 12 on 2026-11-30 to 14 on 2026-12-07, and items in the catalog from 16 to 17.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="260" viewBox="0 0 480 260" role="img" aria-label="roadmap-badges progress history: 15 of 17 items done on 2026-12-09, 9 points since 2026-11-30">
+  <title>roadmap-badges progress history: 15 of 17 items done on 2026-12-09, 9 points since 2026-11-30</title>
+  <desc>Items done went from 12 on 2026-11-30 to 15 on 2026-12-09, and items in the catalog from 16 to 17.</desc>
   <style>
     .bg{fill:#ffffff;stroke:#d1d9e0}.t{fill:#1f2328}.m{fill:#59636e}.grid{stroke:#d1d9e0;stroke-width:1}.done{fill:none;stroke:#1a7f37;stroke-width:2.5;stroke-linejoin:round}.total{fill:none;stroke:#59636e;stroke-width:1.5;stroke-dasharray:5 4}.dot{fill:#1a7f37}
     @media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#3d444d}.t{fill:#f0f6fc}.m{fill:#9198a1}.grid{stroke:#3d444d;stroke-width:1}.done{fill:none;stroke:#2ea043;stroke-width:2.5;stroke-linejoin:round}.total{fill:none;stroke:#9198a1;stroke-width:1.5;stroke-dasharray:5 4}.dot{fill:#2ea043}}
@@ -18,20 +18,21 @@
     <text class="m" x="33" y="94.1" font-size="13" text-anchor="end">15</text>
     <path class="grid" d="M41 53H464"/>
     <text class="m" x="33" y="57.6" font-size="13" text-anchor="end">20</text>
-    <path class="done" d="M41 111.4H41.1H462.7H463.5V96.8H463.6H463.7H463.9H464"/>
-    <path class="total" d="M41 82.2H41.1H462.7H463.5V74.9H463.6H463.7H463.9H464"/>
+    <path class="done" d="M41 111.4H41.1H375.2H375.9V96.8H375.9H376H376.2H376.2H464V89.5"/>
+    <path class="total" d="M41 82.2H41.1H375.2H375.9V74.9H375.9H376H376.2H376.2H464"/>
     <circle class="dot" cx="41" cy="111.4" r="3.5"/>
     <circle class="dot" cx="41.1" cy="111.4" r="3.5"/>
-    <circle class="dot" cx="462.7" cy="111.4" r="3.5"/>
-    <circle class="dot" cx="463.5" cy="96.8" r="3.5"/>
-    <circle class="dot" cx="463.6" cy="96.8" r="3.5"/>
-    <circle class="dot" cx="463.7" cy="96.8" r="3.5"/>
-    <circle class="dot" cx="463.9" cy="96.8" r="3.5"/>
-    <circle class="dot" cx="464" cy="96.8" r="3.5"/>
+    <circle class="dot" cx="375.2" cy="111.4" r="3.5"/>
+    <circle class="dot" cx="375.9" cy="96.8" r="3.5"/>
+    <circle class="dot" cx="375.9" cy="96.8" r="3.5"/>
+    <circle class="dot" cx="376" cy="96.8" r="3.5"/>
+    <circle class="dot" cx="376.2" cy="96.8" r="3.5"/>
+    <circle class="dot" cx="376.2" cy="96.8" r="3.5"/>
+    <circle class="dot" cx="464" cy="89.5" r="3.5"/>
     <text class="m" x="41" y="218" font-size="13">2026-11-30</text>
-    <text class="m" x="464" y="218" font-size="13" text-anchor="end">2026-12-07</text>
+    <text class="m" x="464" y="218" font-size="13" text-anchor="end">2026-12-09</text>
     <path class="done" d="M16 238h18"/>
-    <text class="m" x="40" y="242.6" font-size="13">Items done: 14</text>
+    <text class="m" x="40" y="242.6" font-size="13">Items done: 15</text>
     <path class="total" d="M158 238h18"/>
     <text class="m" x="182" y="242.6" font-size="13">Items in the catalog: 17</text>
   </g>
