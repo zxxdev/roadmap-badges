@@ -31,7 +31,7 @@ Option 2. In detail:
 - An area can have `openapi` (a path inside the repository, checked like a metric file), `items`,
   or both. OpenAPI 3.0, 3.1 and 3.2, and Swagger 2.0, are read; another version is an error.
 - One item per operation (a method on a path: `get`, `put`, `post`, `delete`, `options`, `head`,
-  `patch`, `trace` and `query`), in the order of the specification. Its id is
+  `patch`, `trace`, and `query` from OpenAPI 3.2 on), in the order of the specification. Its id is
   `<area id>.<operation>`: the `operationId` in lowercase words (`listPets` gives `list-pets`), or
   the method and path without one (`GET /pets/{petId}` gives `get-pets-pet-id`). Its title is the
   method, the path and the summary. It is proved by tests, linked by tag like any other item.
@@ -41,7 +41,7 @@ Option 2. In detail:
   anything is written, with the file, line and column: a specification that is missing, does not
   parse or is not OpenAPI; two operations that would get the same id; an id longer than 64
   characters; an id that another area uses; a method in uppercase, which OpenAPI does not read as
-  a method; a path item with both a `$ref` and operations of its own; a `$ref` to another file or
+  a method; `query` before OpenAPI 3.2, where it is not a method; a path item with both a `$ref` and operations of its own; a `$ref` to another file or
   to another `$ref`. A specification with no operations is a warning: OpenAPI 3.1 allows one.
 - `webhooks`, callbacks and `additionalOperations` (OpenAPI 3.2) are not read: they are requests
   the API sends, or methods outside the list, and not what most catalogs mean by "the API".
