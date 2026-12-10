@@ -1,6 +1,6 @@
 {
   "name": "roadmap-badges",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "GitHub Action that computes a project's progress from a feature catalog and its test results.",
   "license": "MIT",

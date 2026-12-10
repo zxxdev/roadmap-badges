@@ -13,7 +13,8 @@ Every change follows the same path, including my own:
 3. Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
    `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore`.
 4. A pull request closes the issue. CI must be green before it is merged.
-5. Pull requests are squash-merged, so `main` keeps one commit per change.
+5. Pull requests are rebase-merged, so every commit of the branch lands on `main`: each one
+   must make sense on its own.
 
 ## Running the checks
 
@@ -44,3 +45,30 @@ other people's workflows. If a new package is really needed, the pull request mu
 - that the version is at least 7 days old (pnpm enforces this, see `pnpm-workspace.yaml`);
 - whether it needs an install script, and why. Install scripts are blocked unless listed in
   `allowBuilds`.
+
+## Releasing
+
+Versions follow [semantic versioning](https://semver.org/): a change that can break a workflow
+that already uses the action (a removed or renamed input, a stricter rule that fails catalogs
+that passed) is a new major version. Each release:
+
+1. A pull request sets the version in `package.json` and adds its section to
+   [CHANGELOG.md](CHANGELOG.md). Once CI passes, it is merged.
+2. On the merged commit of `main`, an annotated tag `vX.Y.Z`, and the major tag (`v1`) moved to
+   the same commit:
+
+   ```sh
+   git tag -a v1.2.0 -m "v1.2.0"
+   git tag -fa v1 -m "v1.2.0"
+   git push origin v1.2.0
+   git push --force origin v1
+   ```
+
+   Only the major tag is ever moved; a version tag is never changed once pushed.
+
+3. A GitHub release from the version tag, with its CHANGELOG section as notes, published to the
+   GitHub Marketplace (the "Publish this Action to the GitHub Marketplace" box, only in the web
+   form).
+4. The [Published action](.github/workflows/published.yml) workflow runs on the release and
+   checks that `zxxdev/roadmap-badges@v1` works the way another repository uses it. After moving
+   `v1` without a release, run it by hand.
