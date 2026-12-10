@@ -135,10 +135,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # The example reports were written by Vitest, Pester and pytest
-      # (tests/fixtures/junit/generate.sh); catalog.yml works out the result by
-      # hand. The warning about the tag @vitest.gte is expected. The example
-      # history has four points; a push to main adds a fifth.
+      # The example reports were written by Vitest, Pester, pytest, Playwright
+      # and Maven Surefire (tests/fixtures/junit/generate.sh); catalog.yml works
+      # out the result by hand. The warning about the tag @vitest.gte is
+      # expected. The example history has four points; a push to main adds a
+      # fifth.
       - name: Run on the example reports from real tools
         id: examples
         uses: ./
@@ -243,7 +244,7 @@ jobs:
           STRICT: ${{ steps.strict.outcome }}
           BROKEN_HISTORY: ${{ steps.broken-history.outcome }}
         run: |
-          test "$COUNTS" = "3/15/1/6/40" || { echo "::error::expected areas/items/dropped/done/percent 3/15/1/6/40, got '$COUNTS'"; exit 1; }
+          test "$COUNTS" = "5/25/1/11/44" || { echo "::error::expected areas/items/dropped/done/percent 5/25/1/11/44, got '$COUNTS'"; exit 1; }
           test "$METRIC_COUNTS" = "2/4/2/50" || { echo "::error::expected metric areas/items/done/percent 2/4/2/50, got '$METRIC_COUNTS'"; exit 1; }
           grep -q '<strong class="value">312</strong> <span class="note">· target ≤ 250</span>' metrics-example/progress.html || { echo "::error::the metric report does not show the missed latency and its target"; exit 1; }
           test "$MISSING_METRIC" = "failure" || { echo "::error::a missing metric file should fail, got '$MISSING_METRIC'"; exit 1; }
@@ -261,18 +262,19 @@ jobs:
           test ! -e broken-history || { echo "::error::the run with a broken history wrote files"; exit 1; }
           git diff --quiet -- tests/fixtures/history/ || { echo "::error::a history fixture was changed"; exit 1; }
           # Only a push to main records a point: the example history has four.
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then want=5/true; else want=4/false; fi
+          # Its last point says 6 of 15; on a push to main the new one says 11 of 25.
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then want=5/true latest="11 of 25"; else want=4/false latest="6 of 15"; fi
           test "$HISTORY" = "$want" || { echo "::error::expected history points/recorded $want, got '$HISTORY'"; exit 1; }
-          # The example catalog (tests/fixtures/junit/catalog.yml) has three areas: one
+          # The example catalog (tests/fixtures/junit/catalog.yml) has five areas: one
           # badge for each and one overall, the map, the report and the history's four
-          # files. Its overall result is the 40% checked above.
+          # files. Its overall result is the 44% checked above.
           FILES="$(cd roadmap-badges && LC_ALL=C ls)"
-          test "$FILES" = "$(printf '%s\n' badge-pester.svg badge-pytest.svg badge-vitest.svg badge.svg history-badge.svg history.html history.json history.svg progress.html progress.svg)" || { echo "::error::expected four badges, the map, the report and the history, got: $FILES"; exit 1; }
-          grep -q '<strong>6 of 15 items done</strong> at the latest point' roadmap-badges/history.html || { echo "::error::the history page does not say 6 of 15"; exit 1; }
+          test "$FILES" = "$(printf '%s\n' badge-maven.svg badge-pester.svg badge-playwright.svg badge-pytest.svg badge-vitest.svg badge.svg history-badge.svg history.html history.json history.svg progress.html progress.svg)" || { echo "::error::expected six badges, the map, the report and the history, got: $FILES"; exit 1; }
+          grep -q "<strong>$latest items done</strong> at the latest point" roadmap-badges/history.html || { echo "::error::the history page does not say $latest"; exit 1; }
           grep -q '"schemaVersion": 1' roadmap-badges/history.json || { echo "::error::history.json has no schema version"; exit 1; }
-          grep -q 'aria-label="junit-examples progress: 40% (6 of 15 items done)"' roadmap-badges/badge.svg || { echo "::error::the overall badge does not say 40%"; exit 1; }
-          grep -q 'aria-label="junit-examples progress map: 6 of 15 items done (40%)"' roadmap-badges/progress.svg || { echo "::error::the map does not say 40%"; exit 1; }
-          grep -q '<strong>6 of 15 items done (40%)</strong>' roadmap-badges/progress.html || { echo "::error::the report does not say 40%"; exit 1; }
+          grep -q 'aria-label="junit-examples progress: 44% (11 of 25 items done)"' roadmap-badges/badge.svg || { echo "::error::the overall badge does not say 44%"; exit 1; }
+          grep -q 'aria-label="junit-examples progress map: 11 of 25 items done (44%)"' roadmap-badges/progress.svg || { echo "::error::the map does not say 44%"; exit 1; }
+          grep -q '<strong>11 of 25 items done (44%)</strong>' roadmap-badges/progress.html || { echo "::error::the report does not say 44%"; exit 1; }
           grep -q "Content-Security-Policy\" content=\"default-src 'none'" roadmap-badges/progress.html || { echo "::error::the report has no Content Security Policy"; exit 1; }
           echo "All results are right."
 

@@ -36,13 +36,14 @@ function xmlTexts(text: string): string[] {
   return texts;
 }
 
-/** The catalog and reports in tests/fixtures/junit, written by Vitest, Pester and pytest. */
+/** The catalog and reports in tests/fixtures/junit, written by the real tools (generate.sh). */
 function examples() {
   const folder = new URL("fixtures/junit/", import.meta.url);
   const read = (file: string) => readFileSync(new URL(file, folder), "utf8");
   const parsed = parseCatalog(read("catalog.yml"));
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
-  const cases = ["vitest.xml", "pester.xml", "pytest.xml"].flatMap((file) =>
+  const reports = ["vitest.xml", "pester.xml", "pytest.xml", "playwright.xml", "maven.xml"];
+  const cases = reports.flatMap((file) =>
     parseJUnitReport(read(file), `tests/fixtures/junit/${file}`),
   );
   return { catalog: parsed.catalog, result: evaluate(parsed.catalog, cases) };
@@ -150,7 +151,7 @@ describe("renderMap @outputs.map", () => {
   it("says the whole result in its accessible name and each area in its description", () => {
     const { catalog, result } = examples();
     const svg = renderMap(catalog, result);
-    expect(svg).toContain('aria-label="junit-examples progress map: 6 of 15 items done (40%)"');
+    expect(svg).toContain('aria-label="junit-examples progress map: 11 of 25 items done (44%)"');
     expect(svg).toContain(
       "<desc>Vitest: 2 of 5 items done (40%). Not done: vitest.list, vitest.export, vitest.import.",
     );
@@ -159,10 +160,10 @@ describe("renderMap @outputs.map", () => {
   it("draws one cell per item, with a cross on each failure", () => {
     const { catalog, result } = examples();
     const svg = renderMap(catalog, result);
-    // The background, 16 items and 4 legend swatches.
-    expect(svg.match(/<rect /g)).toHaveLength(1 + 16 + 4);
-    // 4 failed items and the legend's.
-    expect(svg.match(/class="x"/g)).toHaveLength(4 + 1);
+    // The background, 26 items and 4 legend swatches.
+    expect(svg.match(/<rect /g)).toHaveLength(1 + 26 + 4);
+    // 6 failed items and the legend's.
+    expect(svg.match(/class="x"/g)).toHaveLength(6 + 1);
     expect(svg).toContain("<title>pytest.legacy: Legacy parser (Dropped)</title>");
   });
 
