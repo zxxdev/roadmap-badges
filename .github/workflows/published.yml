@@ -1,0 +1,46 @@
+name: Published action
+
+# Runs the released action the way another repository does, with
+# `uses: zxxdev/roadmap-badges@v1`, so a broken release or a v1 tag that points
+# to the wrong commit is found here first. CI (ci.yml) tests the code in the
+# checkout; this tests what GitHub serves under the tag. The expected counts
+# are those of the example catalog, as in ci.yml: change both together.
+on:
+  release:
+    types: [published]
+  # Weekly, and by hand after moving the v1 tag.
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  v1:
+    name: Run zxxdev/roadmap-badges@v1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The example reports and catalog from the same commit as the action, so
+      # the result worked out by hand in catalog.yml applies.
+      - name: Check out the v1 tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v1
+          persist-credentials: false
+
+      - name: Run the published action on the example reports
+        id: examples
+        uses: zxxdev/roadmap-badges@v1
+        with:
+          catalog: tests/fixtures/junit/catalog.yml
+          reports: tests/fixtures/junit/*.xml
+
+      - name: Check the result
+        env:
+          COUNTS: ${{ steps.examples.outputs.areas }}/${{ steps.examples.outputs.items }}/${{ steps.examples.outputs.dropped }}/${{ steps.examples.outputs.done }}/${{ steps.examples.outputs.percent }}
+        run: |
+          test "$COUNTS" = "5/25/1/11/44" || { echo "::error::expected areas/items/dropped/done/percent 5/25/1/11/44, got '$COUNTS'"; exit 1; }
+          test -s roadmap-badges/badge.svg || { echo "::error::the published action wrote no badge"; exit 1; }
+          echo "zxxdev/roadmap-badges@v1 works."

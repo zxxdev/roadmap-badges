@@ -32,6 +32,8 @@ updates:
         patterns:
           - "vitest"
           - "@vitest/*"
+          # Only used to write the example report in tests/fixtures/junit (generate.sh).
+          - "@playwright/test"
       lint-and-format:
         patterns:
           - "eslint"
