@@ -7,3 +7,6 @@ coverage/
 reports/
 # Badges that the action writes when it runs on this repository.
 /roadmap-badges/
+# Left by generate.sh when it regenerates the Playwright and Maven examples.
+tests/fixtures/junit/playwright/test-results/
+tests/fixtures/junit/maven/target/

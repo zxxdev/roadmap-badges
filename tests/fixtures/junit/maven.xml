@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="example.InvoiceTest" time="0.009" tests="5" errors="0" skipped="1" failures="1" flakes="1">
+  <testcase name="numbersInvoices" classname="example.InvoiceTest" time="0.026"/>
+  <testcase name="prints a PDF @maven.pdf" classname="example.InvoiceTest" time="0.0">
+    <skipped message="needs a PDF library"/>
+  </testcase>
+  <testcase name="applies the tax @maven.tax" classname="example.InvoiceTest" time="0.009">
+    <failure message="expected: &lt;121&gt; but was: &lt;120&gt;" type="org.opentest4j.AssertionFailedError"><![CDATA[org.opentest4j.AssertionFailedError: expected: <121> but was: <120>
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:569)
+	at example.InvoiceTest.tax(InvoiceTest.java:26)
+]]></failure>
+    <rerunFailure message="expected: &lt;121&gt; but was: &lt;120&gt;" type="org.opentest4j.AssertionFailedError">
+      <stackTrace><![CDATA[org.opentest4j.AssertionFailedError: expected: <121> but was: <120>
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:569)
+	at example.InvoiceTest.tax(InvoiceTest.java:26)
+]]></stackTrace>
+    </rerunFailure>
+  </testcase>
+  <testcase name="sends the invoice @maven.send" classname="example.InvoiceTest" time="0.002">
+    <flakyFailure message="expected: &lt;2&gt; but was: &lt;1&gt;" type="org.opentest4j.AssertionFailedError">
+      <stackTrace><![CDATA[org.opentest4j.AssertionFailedError: expected: <2> but was: <1>
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:569)
+	at example.InvoiceTest.send(InvoiceTest.java:39)
+]]></stackTrace>
+    </flakyFailure>
+  </testcase>
+  <testcase name="adds up the lines @maven.total" classname="example.InvoiceTest" time="0.001"/>
+</testsuite>

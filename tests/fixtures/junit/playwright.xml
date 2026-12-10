@@ -1,0 +1,70 @@
+<testsuites id="" name="" tests="5" failures="1" skipped="1" errors="0" time="1.382448">
+<testsuite name="checkout.sample.ts" timestamp="2026-12-10T09:59:38.352Z" hostname="" tests="5" failures="1" skipped="1" time="0.025" errors="0">
+<testcase name="checkout › adds an item to the cart @playwright.cart" classname="checkout.sample.ts" time="0.004">
+</testcase>
+<testcase name="checkout › pays by card @playwright.pay" classname="checkout.sample.ts" time="0.011">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|playwright/test-results/checkout.sample.ts-checkout-pays-by-card-playwright-pay/error-context.md]]
+
+[[ATTACHMENT|playwright/test-results/checkout.sample.ts-checkout-pays-by-card-playwright-pay-retry1/error-context.md]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  checkout.sample.ts:14:3 › checkout › pays by card @playwright.pay ────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "paid"
+    Received: "declined"
+
+      13 |
+      14 |   test("pays by card @playwright.pay", () => {
+    > 15 |     expect("declined").toBe("paid");
+         |                        ^
+      16 |   });
+      17 |
+      18 |   test.skip("pays by bank transfer @playwright.transfer", () => {
+        at playwright/checkout.sample.ts:15:24
+
+    Error Context: test-results/checkout.sample.ts-checkout-pays-by-card-playwright-pay/error-context.md
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "paid"
+    Received: "declined"
+
+      13 |
+      14 |   test("pays by card @playwright.pay", () => {
+    > 15 |     expect("declined").toBe("paid");
+         |                        ^
+      16 |   });
+      17 |
+      18 |   test.skip("pays by bank transfer @playwright.transfer", () => {
+        at playwright/checkout.sample.ts:15:24
+
+    Error Context: test-results/checkout.sample.ts-checkout-pays-by-card-playwright-pay-retry1/error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="checkout › pays by bank transfer @playwright.transfer" classname="checkout.sample.ts">
+<properties>
+<property name="skip" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="checkout › sends the receipt @playwright.receipt" classname="checkout.sample.ts" time="0.009">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|playwright/test-results/checkout.sample.ts-checkou-62a3c--receipt-playwright-receipt/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="shows the order history" classname="checkout.sample.ts" time="0.001">
+</testcase>
+</testsuite>
+</testsuites>
