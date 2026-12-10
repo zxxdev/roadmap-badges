@@ -14,15 +14,15 @@
 <header>
 <p class="eyebrow">Progress report</p>
 <h1>junit-examples</h1>
-<p class="lead"><strong>6 of 15 items done (40%)</strong>, and 1 dropped.</p>
-<p class="meta">From commit <a href="https://github.com/octo/demo/commit/0123456789abcdef0123456789abcdef01234567"><code>0123456</code></a> · <a href="https://github.com/octo/demo/actions/runs/42">workflow run</a> · 15 tests in the reports</p>
+<p class="lead"><strong>11 of 25 items done (44%)</strong>, and 1 dropped.</p>
+<p class="meta">From commit <a href="https://github.com/octo/demo/commit/0123456789abcdef0123456789abcdef01234567"><code>0123456</code></a> · <a href="https://github.com/octo/demo/actions/runs/42">workflow run</a> · 25 tests in the reports</p>
 </header>
 <figure class="map"><img src="progress.svg" alt="Progress map: one row per area and one square per item, coloured by its result. The tables below give the same information."></figure>
 <section aria-labelledby="areas">
 <h2 id="areas">Areas</h2>
 <div class="scroll"><table class="areas">
 <thead><tr><th scope="col">Area</th><th scope="col" class="num">Done</th><th scope="col" class="num">Items</th><th scope="col">Progress</th></tr></thead>
-<tbody><tr><th scope="row"><a href="#area-vitest">Vitest</a></th><td class="num">2</td><td class="num">5</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:40%"></span></span><span>40%</span></td></tr><tr><th scope="row"><a href="#area-pester">Pester</a></th><td class="num">2</td><td class="num">4</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:50%"></span></span><span>50%</span></td></tr><tr><th scope="row"><a href="#area-pytest">pytest</a></th><td class="num">2</td><td class="num">6</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:33%"></span></span><span>33%</span></td></tr></tbody>
+<tbody><tr><th scope="row"><a href="#area-vitest">Vitest</a></th><td class="num">2</td><td class="num">5</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:40%"></span></span><span>40%</span></td></tr><tr><th scope="row"><a href="#area-pester">Pester</a></th><td class="num">2</td><td class="num">4</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:50%"></span></span><span>50%</span></td></tr><tr><th scope="row"><a href="#area-pytest">pytest</a></th><td class="num">2</td><td class="num">6</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:33%"></span></span><span>33%</span></td></tr><tr><th scope="row"><a href="#area-playwright">Playwright</a></th><td class="num">2</td><td class="num">5</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:40%"></span></span><span>40%</span></td></tr><tr><th scope="row"><a href="#area-maven">Maven Surefire</a></th><td class="num">3</td><td class="num">5</td><td class="progress"><span class="bar" aria-hidden="true"><span style="width:60%"></span></span><span>60%</span></td></tr></tbody>
 </table></div>
 </section>
 <section id="area-vitest" aria-labelledby="title-vitest">
@@ -62,6 +62,32 @@
 <tr id="item-pytest.setup"><td><code>pytest.setup</code><span class="title">Set up the database</span></td><td><span class="pill failed">Failed</span></td><td><ul class="tests"><li><span class="test error">Error</span> <span class="name">test_setup</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
 <tr id="item-pytest.removed"><td><code>pytest.removed</code><span class="title">A test that was deleted</span></td><td><span class="pill pending">Test missing</span></td><td><ul class="tests"><li><span class="test missing">Not found</span> <span class="name">test_removed</span></li></ul></td></tr>
 <tr id="item-pytest.legacy"><td><code>pytest.legacy</code><span class="title">Legacy parser</span></td><td><span class="pill dropped">Dropped</span><span class="why">Replaced by pytest.parse</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">test_parse</span> <span class="file">pytest.test_demo</span></li></ul></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="area-playwright" aria-labelledby="title-playwright">
+<h2 id="title-playwright">Playwright <span class="count">2 of 5 done · 40%</span></h2>
+<div class="scroll"><table class="items">
+<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>
+<tbody>
+<tr id="item-playwright.cart"><td><code>playwright.cart</code><span class="title">Add an item to the cart</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">checkout › adds an item to the cart @playwright.cart</span> <span class="file">checkout.sample.ts</span></li></ul></td></tr>
+<tr id="item-playwright.pay"><td><code>playwright.pay</code><span class="title">Pay by card</span></td><td><span class="pill failed">Failed</span></td><td><ul class="tests"><li><span class="test failed">Failed</span> <span class="name">checkout › pays by card @playwright.pay</span> <span class="file">checkout.sample.ts</span></li></ul></td></tr>
+<tr id="item-playwright.transfer"><td><code>playwright.transfer</code><span class="title">Pay by bank transfer</span></td><td><span class="pill pending">Skipped</span></td><td><ul class="tests"><li><span class="test skipped">Skipped</span> <span class="name">checkout › pays by bank transfer @playwright.transfer</span> <span class="file">checkout.sample.ts</span></li></ul></td></tr>
+<tr id="item-playwright.receipt"><td><code>playwright.receipt</code><span class="title">Send the receipt</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">checkout › sends the receipt @playwright.receipt</span> <span class="file">checkout.sample.ts</span></li></ul></td></tr>
+<tr id="item-playwright.history"><td><code>playwright.history</code><span class="title">Show the order history</span></td><td><span class="pill pending">No tests</span></td><td><span class="none">No test is tagged <code>@playwright.history</code>.</span></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="area-maven" aria-labelledby="title-maven">
+<h2 id="title-maven">Maven Surefire <span class="count">3 of 5 done · 60%</span></h2>
+<div class="scroll"><table class="items">
+<thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>
+<tbody>
+<tr id="item-maven.total"><td><code>maven.total</code><span class="title">Add up the lines</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">adds up the lines @maven.total</span> <span class="file">example.InvoiceTest</span></li></ul></td></tr>
+<tr id="item-maven.tax"><td><code>maven.tax</code><span class="title">Apply the tax</span></td><td><span class="pill failed">Failed</span></td><td><ul class="tests"><li><span class="test failed">Failed</span> <span class="name">applies the tax @maven.tax</span> <span class="file">example.InvoiceTest</span></li></ul></td></tr>
+<tr id="item-maven.pdf"><td><code>maven.pdf</code><span class="title">Print a PDF</span></td><td><span class="pill pending">Skipped</span></td><td><ul class="tests"><li><span class="test skipped">Skipped</span> <span class="name">prints a PDF @maven.pdf</span> <span class="file">example.InvoiceTest</span></li></ul></td></tr>
+<tr id="item-maven.send"><td><code>maven.send</code><span class="title">Send the invoice</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">sends the invoice @maven.send</span> <span class="note">(passed after a retry)</span> <span class="file">example.InvoiceTest</span></li></ul></td></tr>
+<tr id="item-maven.numbering"><td><code>maven.numbering</code><span class="title">Number the invoices</span></td><td><span class="pill done">Done</span></td><td><ul class="tests"><li><span class="test passed">Passed</span> <span class="name">numbersInvoices</span> <span class="file">example.InvoiceTest</span></li></ul></td></tr>
 </tbody>
 </table></div>
 </section>

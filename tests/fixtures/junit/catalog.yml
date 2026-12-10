@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=../../../schema/progress.schema.json
 #
 # Catalog for the example reports in this folder, which generate.sh writes with
-# Vitest, Pester and pytest. tests/examples.test.ts and the "Run the action" job
-# in CI check that the action gives the result worked out by hand here:
-# 6 of 15 items done (40 %), 1 dropped, and the tag @vitest.gte matches no item.
+# Vitest, Pester, pytest, Playwright and Maven Surefire. tests/examples.test.ts
+# and the "Run the action" job in CI check that the action gives the result
+# worked out by hand here: 11 of 25 items done (44 %), 1 dropped, and the tag
+# @vitest.gte matches no item.
 project: junit-examples
 areas:
   # 2 of 5 done: 40 %.
@@ -84,3 +85,46 @@ areas:
         tests:
           - name: test_parse
         dropped: Replaced by pytest.parse
+
+  # 2 of 5 done: 40 %.
+  - id: playwright
+    title: Playwright
+    items:
+      - id: playwright.cart # passes
+        title: Add an item to the cart
+        evidence: junit
+      - id: playwright.pay # fails, also on its retry: not done
+        title: Pay by card
+        evidence: junit
+      - id: playwright.transfer # skipped: not done
+        title: Pay by bank transfer
+        evidence: junit
+      - id: playwright.receipt # fails, then passes on the retry: Playwright reports it as passed
+        title: Send the receipt
+        evidence: junit
+      - id: playwright.history # tagged with { tag }, which the report leaves out: no test
+        title: Show the order history
+        evidence: junit
+
+  # 3 of 5 done: 60 %.
+  - id: maven
+    title: Maven Surefire
+    items:
+      - id: maven.total # passes
+        title: Add up the lines
+        evidence: junit
+      - id: maven.tax # fails, also on its rerun (<rerunFailure>): not done
+        title: Apply the tax
+        evidence: junit
+      - id: maven.pdf # disabled: not done
+        title: Print a PDF
+        evidence: junit
+      - id: maven.send # fails, then passes on the rerun (<flakyFailure>): done
+        title: Send the invoice
+        evidence: junit
+      - id: maven.numbering # no display name, so linked by its method name; passes
+        title: Number the invoices
+        evidence: junit
+        tests:
+          - name: numbersInvoices
+            classname: example.InvoiceTest

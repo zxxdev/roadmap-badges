@@ -1,42 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="375" height="145" viewBox="0 0 375 145" role="img" aria-label="junit-examples progress map: 6 of 15 items done (40%)">
-  <title>junit-examples progress map: 6 of 15 items done (40%)</title>
-  <desc>Vitest: 2 of 5 items done (40%). Not done: vitest.list, vitest.export, vitest.import. Pester: 2 of 4 items done (50%). Not done: pester.report, pester.remote. pytest: 2 of 6 items done (33%). Not done: pytest.render, pytest.network, pytest.setup, pytest.removed.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="385" height="189" viewBox="0 0 385 189" role="img" aria-label="junit-examples progress map: 11 of 25 items done (44%)">
+  <title>junit-examples progress map: 11 of 25 items done (44%)</title>
+  <desc>Vitest: 2 of 5 items done (40%). Not done: vitest.list, vitest.export, vitest.import. Pester: 2 of 4 items done (50%). Not done: pester.report, pester.remote. pytest: 2 of 6 items done (33%). Not done: pytest.render, pytest.network, pytest.setup, pytest.removed. Playwright: 2 of 5 items done (40%). Not done: playwright.pay, playwright.transfer, playwright.history. Maven Surefire: 3 of 5 items done (60%). Not done: maven.tax, maven.pdf.</desc>
   <style>
     .bg{fill:#ffffff;stroke:#d1d9e0}.t{fill:#1f2328}.m{fill:#59636e}.done{fill:#1a7f37}.failed{fill:#cf222e}.pending{fill:none;stroke:#818b98;stroke-width:1.5}.dropped,.strike{fill:none;stroke:#818b98;stroke-width:1.5;stroke-linecap:round}.x{stroke:#ffffff;stroke-width:2;stroke-linecap:round}
     @media (prefers-color-scheme:dark){.bg{fill:#0d1117;stroke:#3d444d}.t{fill:#f0f6fc}.m{fill:#9198a1}.done{fill:#2ea043}.failed{fill:#f85149}.pending{fill:none;stroke:#656c76;stroke-width:1.5}.dropped,.strike{fill:none;stroke:#656c76;stroke-width:1.5;stroke-linecap:round}.x{stroke:#0d1117;stroke-width:2;stroke-linecap:round}}
   </style>
-  <rect class="bg" x="0.5" y="0.5" width="374" height="144" rx="6"/>
+  <rect class="bg" x="0.5" y="0.5" width="384" height="188" rx="6"/>
   <g font-family="Verdana,DejaVu Sans,sans-serif">
-    <text x="16" y="29" font-size="15"><tspan class="t" font-weight="600">junit-examples</tspan><tspan class="m"> · 6 of 15 items done (40%)</tspan></text>
+    <text x="16" y="29" font-size="15"><tspan class="t" font-weight="600">junit-examples</tspan><tspan class="m"> · 11 of 25 items done (44%)</tspan></text>
     <text class="t" x="16" y="56.6" font-size="13">Vitest</text>
-    <text class="m" x="267" y="56.6" font-size="13" text-anchor="end">2/5 · 40%</text>
-    <g><title>vitest.get: Get one user (Done)</title><rect class="done" x="70" y="45" width="14" height="14" rx="2"/></g>
-    <g><title>vitest.get-all: Get every user (Done)</title><rect class="done" x="88" y="45" width="14" height="14" rx="2"/></g>
-    <g><title>vitest.list: List users (Failed)</title><rect class="failed" x="106" y="45" width="14" height="14" rx="2"/><path class="x" d="M109.5 48.5L116.5 55.5M116.5 48.5L109.5 55.5"/></g>
-    <g><title>vitest.export: Export users (Skipped)</title><rect class="pending" x="124.8" y="45.8" width="12.5" height="12.5" rx="2"/></g>
-    <g><title>vitest.import: Import users (No tests)</title><rect class="pending" x="142.8" y="45.8" width="12.5" height="12.5" rx="2"/></g>
+    <text class="m" x="324" y="56.6" font-size="13" text-anchor="end">2/5 · 40%</text>
+    <g><title>vitest.get: Get one user (Done)</title><rect class="done" x="127" y="45" width="14" height="14" rx="2"/></g>
+    <g><title>vitest.get-all: Get every user (Done)</title><rect class="done" x="145" y="45" width="14" height="14" rx="2"/></g>
+    <g><title>vitest.list: List users (Failed)</title><rect class="failed" x="163" y="45" width="14" height="14" rx="2"/><path class="x" d="M166.5 48.5L173.5 55.5M173.5 48.5L166.5 55.5"/></g>
+    <g><title>vitest.export: Export users (Skipped)</title><rect class="pending" x="181.8" y="45.8" width="12.5" height="12.5" rx="2"/></g>
+    <g><title>vitest.import: Import users (No tests)</title><rect class="pending" x="199.8" y="45.8" width="12.5" height="12.5" rx="2"/></g>
     <text class="t" x="16" y="78.6" font-size="13">Pester</text>
-    <text class="m" x="267" y="78.6" font-size="13" text-anchor="end">2/4 · 50%</text>
-    <g><title>pester.audit: Read the audit log (Done)</title><rect class="done" x="70" y="67" width="14" height="14" rx="2"/></g>
-    <g><title>pester.report: Write the report (Failed)</title><rect class="failed" x="88" y="67" width="14" height="14" rx="2"/><path class="x" d="M91.5 70.5L98.5 77.5M98.5 70.5L91.5 77.5"/></g>
-    <g><title>pester.remote: Audit a remote computer (Skipped)</title><rect class="pending" x="106.8" y="67.8" width="12.5" height="12.5" rx="2"/></g>
-    <g><title>pester.inventory: List the installed software (Done)</title><rect class="done" x="124" y="67" width="14" height="14" rx="2"/></g>
+    <text class="m" x="324" y="78.6" font-size="13" text-anchor="end">2/4 · 50%</text>
+    <g><title>pester.audit: Read the audit log (Done)</title><rect class="done" x="127" y="67" width="14" height="14" rx="2"/></g>
+    <g><title>pester.report: Write the report (Failed)</title><rect class="failed" x="145" y="67" width="14" height="14" rx="2"/><path class="x" d="M148.5 70.5L155.5 77.5M155.5 70.5L148.5 77.5"/></g>
+    <g><title>pester.remote: Audit a remote computer (Skipped)</title><rect class="pending" x="163.8" y="67.8" width="12.5" height="12.5" rx="2"/></g>
+    <g><title>pester.inventory: List the installed software (Done)</title><rect class="done" x="181" y="67" width="14" height="14" rx="2"/></g>
     <text class="t" x="16" y="100.6" font-size="13">pytest</text>
-    <text class="m" x="267" y="100.6" font-size="13" text-anchor="end">2/6 · 33%</text>
-    <g><title>pytest.parse: Parse numbers (Done)</title><rect class="done" x="70" y="89" width="14" height="14" rx="2"/></g>
-    <g><title>pytest.render: Render HTML (Failed)</title><rect class="failed" x="88" y="89" width="14" height="14" rx="2"/><path class="x" d="M91.5 92.5L98.5 99.5M98.5 92.5L91.5 99.5"/></g>
-    <g><title>pytest.network: Call the network (Skipped)</title><rect class="pending" x="106.8" y="89.8" width="12.5" height="12.5" rx="2"/></g>
-    <g><title>pytest.param: Check parameters (Done)</title><rect class="done" x="124" y="89" width="14" height="14" rx="2"/></g>
-    <g><title>pytest.setup: Set up the database (Failed)</title><rect class="failed" x="142" y="89" width="14" height="14" rx="2"/><path class="x" d="M145.5 92.5L152.5 99.5M152.5 92.5L145.5 99.5"/></g>
-    <g><title>pytest.removed: A test that was deleted (Test missing)</title><rect class="pending" x="160.8" y="89.8" width="12.5" height="12.5" rx="2"/></g>
-    <g><title>pytest.legacy: Legacy parser (Dropped)</title><rect class="dropped" x="178.8" y="89.8" width="12.5" height="12.5" rx="2"/><path class="strike" d="M181.5 96H188.5"/></g>
-    <rect class="done" x="16" y="115" width="14" height="14" rx="2"/>
-    <text class="m" x="36" y="126.2" font-size="12">Done</text>
-    <rect class="failed" x="84" y="115" width="14" height="14" rx="2"/><path class="x" d="M87.5 118.5L94.5 125.5M94.5 118.5L87.5 125.5"/>
-    <text class="m" x="104" y="126.2" font-size="12">Failed</text>
-    <rect class="pending" x="156.8" y="115.8" width="12.5" height="12.5" rx="2"/>
-    <text class="m" x="176" y="126.2" font-size="12">Not done yet</text>
-    <rect class="dropped" x="270.8" y="115.8" width="12.5" height="12.5" rx="2"/><path class="strike" d="M273.5 122H280.5"/>
-    <text class="m" x="290" y="126.2" font-size="12">Dropped</text>
+    <text class="m" x="324" y="100.6" font-size="13" text-anchor="end">2/6 · 33%</text>
+    <g><title>pytest.parse: Parse numbers (Done)</title><rect class="done" x="127" y="89" width="14" height="14" rx="2"/></g>
+    <g><title>pytest.render: Render HTML (Failed)</title><rect class="failed" x="145" y="89" width="14" height="14" rx="2"/><path class="x" d="M148.5 92.5L155.5 99.5M155.5 92.5L148.5 99.5"/></g>
+    <g><title>pytest.network: Call the network (Skipped)</title><rect class="pending" x="163.8" y="89.8" width="12.5" height="12.5" rx="2"/></g>
+    <g><title>pytest.param: Check parameters (Done)</title><rect class="done" x="181" y="89" width="14" height="14" rx="2"/></g>
+    <g><title>pytest.setup: Set up the database (Failed)</title><rect class="failed" x="199" y="89" width="14" height="14" rx="2"/><path class="x" d="M202.5 92.5L209.5 99.5M209.5 92.5L202.5 99.5"/></g>
+    <g><title>pytest.removed: A test that was deleted (Test missing)</title><rect class="pending" x="217.8" y="89.8" width="12.5" height="12.5" rx="2"/></g>
+    <g><title>pytest.legacy: Legacy parser (Dropped)</title><rect class="dropped" x="235.8" y="89.8" width="12.5" height="12.5" rx="2"/><path class="strike" d="M238.5 96H245.5"/></g>
+    <text class="t" x="16" y="122.6" font-size="13">Playwright</text>
+    <text class="m" x="324" y="122.6" font-size="13" text-anchor="end">2/5 · 40%</text>
+    <g><title>playwright.cart: Add an item to the cart (Done)</title><rect class="done" x="127" y="111" width="14" height="14" rx="2"/></g>
+    <g><title>playwright.pay: Pay by card (Failed)</title><rect class="failed" x="145" y="111" width="14" height="14" rx="2"/><path class="x" d="M148.5 114.5L155.5 121.5M155.5 114.5L148.5 121.5"/></g>
+    <g><title>playwright.transfer: Pay by bank transfer (Skipped)</title><rect class="pending" x="163.8" y="111.8" width="12.5" height="12.5" rx="2"/></g>
+    <g><title>playwright.receipt: Send the receipt (Done)</title><rect class="done" x="181" y="111" width="14" height="14" rx="2"/></g>
+    <g><title>playwright.history: Show the order history (No tests)</title><rect class="pending" x="199.8" y="111.8" width="12.5" height="12.5" rx="2"/></g>
+    <text class="t" x="16" y="144.6" font-size="13">Maven Surefire</text>
+    <text class="m" x="324" y="144.6" font-size="13" text-anchor="end">3/5 · 60%</text>
+    <g><title>maven.total: Add up the lines (Done)</title><rect class="done" x="127" y="133" width="14" height="14" rx="2"/></g>
+    <g><title>maven.tax: Apply the tax (Failed)</title><rect class="failed" x="145" y="133" width="14" height="14" rx="2"/><path class="x" d="M148.5 136.5L155.5 143.5M155.5 136.5L148.5 143.5"/></g>
+    <g><title>maven.pdf: Print a PDF (Skipped)</title><rect class="pending" x="163.8" y="133.8" width="12.5" height="12.5" rx="2"/></g>
+    <g><title>maven.send: Send the invoice (Done)</title><rect class="done" x="181" y="133" width="14" height="14" rx="2"/></g>
+    <g><title>maven.numbering: Number the invoices (Done)</title><rect class="done" x="199" y="133" width="14" height="14" rx="2"/></g>
+    <rect class="done" x="16" y="159" width="14" height="14" rx="2"/>
+    <text class="m" x="36" y="170.2" font-size="12">Done</text>
+    <rect class="failed" x="84" y="159" width="14" height="14" rx="2"/><path class="x" d="M87.5 162.5L94.5 169.5M94.5 162.5L87.5 169.5"/>
+    <text class="m" x="104" y="170.2" font-size="12">Failed</text>
+    <rect class="pending" x="156.8" y="159.8" width="12.5" height="12.5" rx="2"/>
+    <text class="m" x="176" y="170.2" font-size="12">Not done yet</text>
+    <rect class="dropped" x="270.8" y="159.8" width="12.5" height="12.5" rx="2"/><path class="strike" d="M273.5 166H280.5"/>
+    <text class="m" x="290" y="170.2" font-size="12">Dropped</text>
   </g>
 </svg>

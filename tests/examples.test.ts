@@ -1,7 +1,7 @@
 // The example reports in tests/fixtures/junit were written by the real tools
-// (generate.sh), so these tests check the reader against what Vitest, Pester
-// and pytest actually emit, and the whole rule against a result worked out by
-// hand in catalog.yml.
+// (generate.sh), so these tests check the reader against what Vitest, Pester,
+// pytest, Playwright and Maven Surefire actually emit, and the whole rule
+// against a result worked out by hand in catalog.yml.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "../src/catalog/parse.js";
@@ -9,7 +9,7 @@ import { evaluate } from "../src/evidence/evaluate.js";
 import { parseJUnitReport } from "../src/evidence/junit.js";
 
 const FOLDER = new URL("fixtures/junit/", import.meta.url);
-const REPORTS = ["vitest.xml", "pester.xml", "pytest.xml"];
+const REPORTS = ["vitest.xml", "pester.xml", "pytest.xml", "playwright.xml", "maven.xml"];
 
 function read(file: string): string {
   return readFileSync(new URL(file, FOLDER), "utf8");
@@ -52,6 +52,36 @@ describe("example reports from real tools @evidence.junit", () => {
     ]);
   });
 
+  it("reads Playwright's report, which joins describe and test names with ›", () => {
+    expect(cases("playwright.xml")).toEqual([
+      "passed checkout › adds an item to the cart @playwright.cart",
+      "failed checkout › pays by card @playwright.pay",
+      "skipped checkout › pays by bank transfer @playwright.transfer",
+      // It failed and then passed on its retry; the report only says it passed.
+      "passed checkout › sends the receipt @playwright.receipt",
+      // Its tag was given as { tag: "@playwright.history" }, which the report leaves out.
+      "passed shows the order history",
+    ]);
+  });
+
+  it("reads Surefire's report, where a test that passed on a rerun is flaky", () => {
+    const report = parseJUnitReport(read("maven.xml"), "maven.xml");
+    expect(
+      report.map(({ status, name, flaky }) => `${status} ${name}${flaky ? " (flaky)" : ""}`),
+    ).toEqual([
+      "passed numbersInvoices",
+      "skipped prints a PDF @maven.pdf",
+      // <failure> and then <rerunFailure>: it failed both times.
+      "failed applies the tax @maven.tax",
+      // <flakyFailure> only: it failed once and passed on the rerun.
+      "passed sends the invoice @maven.send (flaky)",
+      "passed adds up the lines @maven.total",
+    ]);
+    expect(new Set(report.map(({ classname }) => classname))).toEqual(
+      new Set(["example.InvoiceTest"]),
+    );
+  });
+
   it("gives the result worked out by hand in catalog.yml", () => {
     const parsed = parseCatalog(read("catalog.yml"));
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
@@ -80,13 +110,25 @@ describe("example reports from real tools @evidence.junit", () => {
       "pytest.setup": "failed",
       "pytest.removed": "missing-tests",
       "pytest.legacy": "dropped",
+      "playwright.cart": "done",
+      "playwright.pay": "failed",
+      "playwright.transfer": "skipped",
+      "playwright.receipt": "done",
+      "playwright.history": "no-tests",
+      "maven.total": "done",
+      "maven.tax": "failed",
+      "maven.pdf": "skipped",
+      "maven.send": "done",
+      "maven.numbering": "done",
     });
     expect(result.areas.map(({ id, done, total, percent }) => [id, done, total, percent])).toEqual([
       ["vitest", 2, 5, 40],
       ["pester", 2, 4, 50],
       ["pytest", 2, 6, 33],
+      ["playwright", 2, 5, 40],
+      ["maven", 3, 5, 60],
     ]);
-    expect(result).toMatchObject({ done: 6, total: 15, percent: 40 });
+    expect(result).toMatchObject({ done: 11, total: 25, percent: 44 });
     expect(result.orphans.map(({ tag }) => tag)).toEqual(["vitest.gte"]);
   });
 });
