@@ -1,7 +1,9 @@
 # Workflows for common test tools
 
-Complete workflows that run a project's tests and then Roadmap Badges on the JUnit XML report
-they write. Each one is checked against a report that the real tool wrote: the example suites
+Workflows that run a project's tests and then Roadmap Badges on the JUnit XML report they write.
+The first one, for Vitest, is a whole workflow file; the others show only their `jobs:` part,
+and take the same `name`, `on` and `permissions` and the same last step, which uploads the
+results. Each one is checked against a report that the real tool wrote: the example suites
 and reports are in [tests/fixtures/junit](../tests/fixtures/junit), and CI runs the action on
 them on every change (see [Quality](../README.md#quality)).
 
@@ -9,7 +11,7 @@ Two things are the same in all of them:
 
 - The action step has `if: ${{ !cancelled() }}`, so it also runs when some tests fail. A failed
   test is evidence too: its item counts as not done.
-- The badges, the map and the report go to the folder in the `output` output. These workflows
+- The badges, the map and the report go to the folder in the `output` output. The workflows
   upload it as an artifact; [Publishing on GitHub Pages](../README.md#publishing-on-github-pages)
   shows how to put it on a site.
 
@@ -147,6 +149,7 @@ use display names:
 <plugin>
   <groupId>org.apache.maven.plugins</groupId>
   <artifactId>maven-surefire-plugin</artifactId>
+  <version>3.6.1</version> <!-- the version the example report was written with -->
   <configuration>
     <statelessTestsetReporter implementation="org.apache.maven.plugin.surefire.extensions.junit5.JUnit5Xml30StatelessReporter">
       <usePhrasedTestCaseMethodName>true</usePhrasedTestCaseMethodName>
