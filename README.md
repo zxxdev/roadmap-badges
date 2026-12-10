@@ -7,12 +7,20 @@ history.
 [![CI](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml/badge.svg)](https://github.com/zxxdev/roadmap-badges/actions/workflows/ci.yml)
 [![Progress](https://zxxdev.github.io/roadmap-badges/badge.svg)](https://zxxdev.github.io/roadmap-badges/)
 [![Items done in the 7 days up to the last push](https://zxxdev.github.io/roadmap-badges/history-badge.svg)](https://zxxdev.github.io/roadmap-badges/history.html)
+[![Latest release](https://img.shields.io/github/v/release/zxxdev/roadmap-badges)](https://github.com/zxxdev/roadmap-badges/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: early development.** Today the action reads the catalog, written by hand or made from
-> an OpenAPI specification, the JUnit test reports and metric files, decides which items are done, reports the progress of each area in the job summary, draws an
-> SVG badge for each area, a progress map and an HTML report, and keeps a history with a chart
-> and a 7-day badge. Version 1.0 comes next (see [Roadmap](#limitations-and-roadmap)).
+```yaml
+- uses: zxxdev/roadmap-badges@v1
+  if: ${{ !cancelled() }}
+  with:
+    reports: reports/*.xml
+```
+
+Version 1: it reads the catalog, written by hand or made from an OpenAPI specification, the JUnit
+reports and metric files, decides which items are done, reports each area in the job summary,
+and writes a badge per area, a progress map, an HTML report and, if asked, a history with a
+chart and a 7-day badge. What changed in each version is in the [changelog](CHANGELOG.md).
 
 This repository measures itself with the action. On every push to `main`, CI runs it on this
 repository's catalog and the report of its own tests, and publishes the result on GitHub Pages:
@@ -42,6 +50,7 @@ test keeps these files in step with the code). They are not this repository's pr
 - [What it does](#what-it-does)
 - [How it differs from existing actions](#how-it-differs-from-existing-actions)
 - [Usage](#usage)
+- [Workflows for common test tools](docs/examples.md)
 - [The catalog: progress.yml](#the-catalog-progressyml)
 - [Linking tests to items](#linking-tests-to-items)
 - [Metrics from JSON files](#metrics-from-json-files)
@@ -67,8 +76,8 @@ the list grew.
 - Reads `progress.yml`: the items a project sets out to do, grouped in areas. An area can take
   its items from an **OpenAPI specification**, one per operation, so an API's catalog grows with
   the API.
-- Decides each item from evidence: **JUnit XML** test reports (written by Vitest, Pester, pytest,
-  Playwright, Maven and most other tools), a **number in a JSON file** with a target (coverage, a
+- Decides each item from evidence: **JUnit XML** test reports (written by Vitest, Playwright,
+  pytest, Maven Surefire, Pester and most other tools), a **number in a JSON file** with a target (coverage, a
   score, an accuracy), or a **manual** `done` flag, used as little as possible. An item proved by
   tests is done only when its tests exist and all of them pass; a metric, only when its number is
   there and meets the target.
@@ -104,13 +113,13 @@ calculation, and keeping it honest, is what this action adds.
 
 ## Usage
 
-The action is not released yet. To try the current version, run it after your tests, with the
-JUnit reports they write:
+Add a `progress.yml` to the repository ([The catalog](#the-catalog-progressyml)), and run the
+action after your tests, with the JUnit reports they write:
 
 ```yaml
 - uses: actions/checkout@v7
 - run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
-- uses: zxxdev/roadmap-badges@main # use a tag once one is released
+- uses: zxxdev/roadmap-badges@v1
   id: progress
   if: ${{ !cancelled() }} # also when some tests failed: they count as not done
   with:
@@ -121,6 +130,11 @@ JUnit reports they write:
     name: report
     path: ${{ steps.progress.outputs.output }}
 ```
+
+[Workflows for common test tools](docs/examples.md) has a complete workflow for Vitest,
+Playwright, pytest, Maven Surefire and Pester, with what each tool writes in its report. `@v1`
+follows the latest 1.x release; to run exactly one release, pin its commit SHA instead
+([Pinning the version](docs/examples.md#pinning-the-version)).
 
 | Input     | Default          | Description                                                                                                                                                                    |
 | --------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -171,31 +185,35 @@ proved by tests and no reports were given.
 
 The job summary has a table of areas and lists every item that is not done with its reason. This
 is the summary for the example reports in [tests/fixtures/junit](tests/fixtures/junit), written by
-Vitest, Pester and pytest, which CI checks on every change:
+Vitest, Pester, pytest, Playwright and Maven Surefire, which CI checks on every change:
 
-> **junit-examples**: 6 of 15 items done (40%). Catalog `tests/fixtures/junit/catalog.yml`, 3
-> JUnit reports with 15 tests.
+> **junit-examples**: 11 of 25 items done (44%). Catalog `tests/fixtures/junit/catalog.yml`, 5
+> JUnit reports with 25 tests.
 >
-> | Area   | Done | Items | Progress | Dropped |
-> | ------ | ---: | ----: | -------: | ------: |
-> | Vitest |    2 |     5 |      40% |       0 |
-> | Pester |    2 |     4 |      50% |       0 |
-> | pytest |    2 |     6 |      33% |       1 |
+> | Area           | Done | Items | Progress | Dropped |
+> | -------------- | ---: | ----: | -------: | ------: |
+> | Vitest         |    2 |     5 |      40% |       0 |
+> | Pester         |    2 |     4 |      50% |       0 |
+> | pytest         |    2 |     6 |      33% |       1 |
+> | Playwright     |    2 |     5 |      40% |       0 |
+> | Maven Surefire |    3 |     5 |      60% |       0 |
 
-Below the table, a folded list gives the 9 items not done with their reasons, for example:
+Below the table, a folded list gives the 14 items not done with their reasons, for example:
 
-> | Item                                     | Area   | Why                                                    |
-> | ---------------------------------------- | ------ | ------------------------------------------------------ |
-> | `vitest.list` List users                 | Vitest | failed: "users &gt; lists users in pages @vitest.list" |
-> | `vitest.import` Import users             | Vitest | no test is tagged @vitest.import                       |
-> | `pytest.removed` A test that was deleted | pytest | not in any report: "test_removed"                      |
+> | Item                                        | Area       | Why                                                    |
+> | ------------------------------------------- | ---------- | ------------------------------------------------------ |
+> | `vitest.list` List users                    | Vitest     | failed: "users &gt; lists users in pages @vitest.list" |
+> | `playwright.history` Show the order history | Playwright | no test is tagged @playwright.history                  |
+> | `pytest.removed` A test that was deleted    | pytest     | not in any report: "test_removed"                      |
+
+It ends with the tags that match no item and the number of tests that passed only after a retry.
 
 ### Progress map and report
 
 Next to the badges, each run writes `progress.svg`, a map of the whole catalog, and
 `progress.html`, a report with the detail. This is the map for the same example reports:
 
-<img src="docs/images/progress-map.svg" alt="Progress map of the example reports: Vitest 2 of 5 done, Pester 2 of 4, pytest 2 of 6 with one item dropped; failed items are red squares with a cross.">
+<img src="docs/images/progress-map.svg" alt="Progress map of the example reports: Vitest 2 of 5 done, Pester 2 of 4, pytest 2 of 6 with one item dropped, Playwright 2 of 5, Maven Surefire 3 of 5; failed items are red squares with a cross.">
 
 <sub>Drawn by the action from the example reports in [tests/fixtures/junit](tests/fixtures/junit);
 a snapshot test keeps this file in step with the code.</sub>
@@ -283,7 +301,7 @@ publishes the new one. With the `gh-pages` branch, fetch it before the action:
       2) echo "No gh-pages branch yet: a new history starts." ;;
       *) exit "$status" ;;
     esac
-- uses: zxxdev/roadmap-badges@main
+- uses: zxxdev/roadmap-badges@v1
   with:
     reports: reports/*.xml
     history: previous/history.json
@@ -424,11 +442,15 @@ Each tool writes JUnit in its own way. What to know about the common ones, from 
 [example reports](tests/fixtures/junit) that [generate.sh](tests/fixtures/junit/generate.sh)
 writes with the real tools:
 
-| Tool   | How to get JUnit XML                                                                           | Test name in the report                                                                                                                                                                                     |
-| ------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vitest | `--reporter=junit --outputFile.junit=reports/junit.xml`                                        | `describe > test`, so a tag anywhere in the test's title works                                                                                                                                              |
-| Pester | `TestResult.Enabled = $true` and `TestResult.OutputFormat = 'JUnitXml'` (the default is NUnit) | `Describe.It`: put the tag in the `It` text. At the end of a `Describe` it would run into the dot before the test's name and become part of the id                                                          |
-| pytest | `--junitxml=reports/pytest.xml`                                                                | the function name, which cannot hold `@`: use a selector, or the id of a single `parametrize`, such as `ids=["@api.get"]`. Stacked `parametrize` ids are joined with `-`, which would become part of the id |
+| Tool           | How to get JUnit XML                                                                           | Test name in the report                                                                                                                                                                                                |
+| -------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vitest         | `--reporter=junit --outputFile.junit=reports/junit.xml`                                        | `describe > test`, so a tag anywhere in the test's title works                                                                                                                                                         |
+| Pester         | `TestResult.Enabled = $true` and `TestResult.OutputFormat = 'JUnitXml'` (the default is NUnit) | `Describe.It`: put the tag in the `It` text. At the end of a `Describe` it would run into the dot before the test's name and become part of the id                                                                     |
+| pytest         | `--junitxml=reports/pytest.xml`                                                                | the function name, which cannot hold `@`: use a selector, or the id of a single `parametrize`, such as `ids=["@api.get"]`. Stacked `parametrize` ids are joined with `-`, which would become part of the id            |
+| Playwright     | `--reporter=junit` with `PLAYWRIGHT_JUNIT_OUTPUT_NAME=reports/playwright.xml`                  | `describe › test`: put the tag in the title. A tag given as an option (`{ tag: "@api.get" }`) is not written to the report. A test that passed on a retry is reported as passed, with no mark                          |
+| Maven Surefire | `mvn test` writes `target/surefire-reports/TEST-*.xml`                                         | the method name by default; with `usePhrasedTestCaseMethodName` the `@DisplayName`, which can hold the tag ([how](docs/examples.md#maven-surefire-junit-5)). A test that passed on a rerun is read as passed and flaky |
+
+A complete workflow for each of them is in [Workflows for common test tools](docs/examples.md).
 
 ## Metrics from JSON files
 
@@ -460,7 +482,7 @@ each with a `pct`. With Vitest:
 - run: >-
     npx vitest run --coverage.enabled --coverage.reporter=json-summary
     --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
-- uses: zxxdev/roadmap-badges@main
+- uses: zxxdev/roadmap-badges@v1
   if: ${{ !cancelled() }}
   with:
     reports: reports/*.xml
@@ -611,8 +633,8 @@ On every pull request and push to `main`, CI:
 - rebuilds `dist/index.js` and `dist/licenses.txt` and fails if they differ from the committed
   ones;
 - runs the action itself from the checkout: on this repository's catalog with the report of its
-  own tests and its coverage summary, in strict mode; on the example reports from Vitest, Pester
-  and pytest, the example metric files and the example OpenAPI specifications, checking the
+  own tests and its coverage summary, in strict mode; on the example reports from Vitest, Pester,
+  pytest, Playwright and Maven Surefire, the example metric files and the example OpenAPI specifications, checking the
   results worked out by hand; and on an invalid catalog, a missing one, a pattern with no reports,
   a missing metric file, a missing OpenAPI specification and a misspelt tag in strict mode,
   checking that each fails, and that the examples get one
@@ -622,6 +644,11 @@ On every pull request and push to `main`, CI:
 - uploads what the action wrote for this repository as the `report` artifact of the run and, on
   `main`, publishes it on GitHub Pages;
 - audits dependencies, and CodeQL analyses the source and the workflows.
+
+On each release, every week and by hand, the
+[Published action](.github/workflows/published.yml) workflow runs `zxxdev/roadmap-badges@v1`
+the way another repository does, from what GitHub serves under the tag, and checks its result on
+the example reports.
 
 The badges, the map and the history at the top are this repository's own, drawn by the action in
 that CI run and published on GitHub Pages; nobody types the number. They change only when a push
@@ -661,10 +688,14 @@ schema/progress.schema.json   generated JSON Schema (committed, do not edit)
 dist/index.js                 generated bundle (committed, do not edit)
 dist/licenses.txt             licences of the bundled packages (generated with the bundle)
 docs/adr/                     decision records
+docs/examples.md              a complete workflow for each common test tool
+CHANGELOG.md                  what changed in each version
 ```
 
-The example reports are regenerated with `tests/fixtures/junit/generate.sh`, which needs
-PowerShell 7 with Pester and Python 3 with pytest; CI uses the committed files.
+The example reports are regenerated with `tests/fixtures/junit/generate.sh`, one tool or all of
+them: it needs PowerShell 7 with Pester, Python 3 with pytest, and Java 21 or later with Maven
+for those reports; CI uses the committed files. How a version is released is in
+[CONTRIBUTING.md](CONTRIBUTING.md#releasing).
 
 After changing `src/catalog/schema.ts` or how the badges, the map or the report are drawn, run
 `pnpm test -u` to regenerate the JSON Schema and the snapshots, and look at the changed files before committing: a
@@ -723,9 +754,11 @@ Today it computes the progress, shows it in the job summary, and writes the badg
 the report into a folder; publishing them is up to the workflow, as this repository does. Known
 limits:
 
-- Reports are read as UTF-8. The example reports cover Vitest, Pester and pytest; examples from
-  Playwright and Maven Surefire come with version 1.0. Surefire's retries (`flakyFailure`) are
-  read, but only from a hand-written case so far.
+- Reports are read as UTF-8. The example reports cover Vitest, Pester, pytest, Playwright and
+  Maven Surefire; other tools that write JUnit XML should work, but no report of theirs is
+  tested.
+- Playwright does not mark a test that passed on a retry, so it counts as a plain pass. Surefire
+  does, and the summary counts those tests, but a flaky pass still proves its item.
 - A test that passes without checking anything still proves its item. No rule based on test
   results can see that; the catalog and the tests are in the repository for anyone to read.
 - Tags are lowercase, like ids. A tag typed with capitals (`@Api.get`) is not read as a tag at
@@ -766,7 +799,10 @@ Planned, in order:
 5. ~~History in the Pages branch, with a chart and a 7-day badge.~~ Done.
 6. ~~Metric items: a number from a JSON file and its target.~~ Done.
 7. ~~A catalog area built from an OpenAPI specification.~~ Done.
-8. Version 1.0: more examples (Playwright, pytest, Maven) and the Marketplace listing.
+8. ~~Version 1.0: examples from Playwright and Maven Surefire, a workflow for each common tool,
+   and the release.~~ Done.
+9. A comment on each pull request with how every percentage changes, and an option to fail CI
+   when a percentage drops without the catalog growing.
 
 ## License
 
