@@ -1,5 +1,5 @@
 name: Roadmap Badges
-description: Compute a project's progress from a feature catalog and its test results, and publish badges.
+description: Progress badges computed from a feature catalog and your JUnit test results, with a progress map and a history.
 author: zxxdev
 
 branding:

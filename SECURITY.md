@@ -22,5 +22,7 @@ Reports about any of these are welcome.
 
 ## Supported versions
 
-The action is not released yet. Once it is, only the latest version of the current major tag
-(for example `v1`) will receive fixes.
+Only the latest release of the current major version receives fixes: today 1.x, which workflows
+get through the `v1` tag. A fix is released as a new 1.x version and `v1` is moved to it, so
+workflows that use `@v1` get it without changes; workflows pinned to a commit SHA must update the
+pin.
