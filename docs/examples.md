@@ -174,6 +174,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+          verify-signature: true # stop if the signature of the JDK is not valid
           cache: maven
       - run: mvn -B test
       - uses: zxxdev/roadmap-badges@v1
