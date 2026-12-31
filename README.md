@@ -1,5 +1,7 @@
 # Roadmap Badges
 
+**English** · [Español](README.es.md)
+
 A GitHub Action that **computes** how far a project has got, from a catalog of what it sets out to
 do and the results of its own tests, and publishes the result as badges, a progress map and a
 history.
